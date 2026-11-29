@@ -1,5 +1,9 @@
 import Dexie, { type Table } from 'dexie';
-import type { ScanSubmission, StocktakeSession } from '@barcode-stocktake/shared';
+import type {
+  ScanSubmission,
+  SessionAreaWithProgress,
+  StocktakeSession,
+} from '@barcode-stocktake/shared';
 
 export type QueuedScanStatus = 'pending' | 'synced' | 'failed';
 
@@ -20,9 +24,20 @@ export interface CachedSession {
   cachedAt: string;
 }
 
+/** Last list of a person's areas for a count, so an employee can open their area offline. */
+export interface CachedAreas {
+  /** `${sessionId}:${userId}` */
+  key: string;
+  sessionId: number;
+  userId: number;
+  areas: SessionAreaWithProgress[];
+  cachedAt: string;
+}
+
 class OfflineQueueDatabase extends Dexie {
   scans!: Table<QueuedScan, number>;
   sessions!: Table<CachedSession, number>;
+  areas!: Table<CachedAreas, string>;
 
   constructor() {
     super('barcode-stocktake-offline-queue');
@@ -32,6 +47,11 @@ class OfflineQueueDatabase extends Dexie {
     this.version(2).stores({
       scans: '++id, sessionId, status, clientScanId, [sessionId+status], userId',
       sessions: 'id',
+    });
+    this.version(3).stores({
+      scans: '++id, sessionId, status, clientScanId, [sessionId+status], userId',
+      sessions: 'id',
+      areas: 'key, sessionId',
     });
   }
 }
@@ -95,24 +115,33 @@ export async function cacheSessions(sessions: StocktakeSession[]): Promise<void>
 }
 
 export async function forgetSession(id: number): Promise<void> {
-  await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.scans, async () => {
-    await offlineDb.sessions.delete(id);
-    await offlineDb.scans.where({ sessionId: id, status: 'pending' }).modify({
-      status: 'failed',
-      errorMessage: 'Este conteo se borró. El escaneo se conserva en el dispositivo.',
-    });
-  });
+  await offlineDb.transaction(
+    'rw',
+    [offlineDb.sessions, offlineDb.scans, offlineDb.areas],
+    async () => {
+      await offlineDb.sessions.delete(id);
+      await offlineDb.areas.where('sessionId').equals(id).delete();
+      await offlineDb.scans.where({ sessionId: id, status: 'pending' }).modify({
+        status: 'failed',
+        errorMessage: 'Este conteo se borró. El escaneo se conserva en el dispositivo.',
+      });
+    },
+  );
 }
 
 export async function cacheSessionList(sessions: StocktakeSession[]): Promise<void> {
-  await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.scans, async () => {
-    const ids = new Set(sessions.map((session) => session.id));
-    const expired = (await offlineDb.sessions.toCollection().primaryKeys()).filter(
-      (id) => !ids.has(id),
-    );
-    await Promise.all(expired.map(forgetSession));
-    await cacheSessions(sessions);
-  });
+  await offlineDb.transaction(
+    'rw',
+    [offlineDb.sessions, offlineDb.scans, offlineDb.areas],
+    async () => {
+      const ids = new Set(sessions.map((session) => session.id));
+      const expired = (await offlineDb.sessions.toCollection().primaryKeys()).filter(
+        (id) => !ids.has(id),
+      );
+      await Promise.all(expired.map(forgetSession));
+      await cacheSessions(sessions);
+    },
+  );
 }
 
 export async function getCachedSession(id: number): Promise<StocktakeSession | undefined> {
@@ -121,4 +150,34 @@ export async function getCachedSession(id: number): Promise<StocktakeSession | u
 
 export async function getCachedSessions(): Promise<StocktakeSession[]> {
   return (await offlineDb.sessions.toArray()).map((c) => c.session);
+}
+
+export async function cacheAreas(
+  sessionId: number,
+  userId: number,
+  areas: SessionAreaWithProgress[],
+): Promise<void> {
+  await offlineDb.areas.put({
+    key: `${sessionId}:${userId}`,
+    sessionId,
+    userId,
+    areas,
+    cachedAt: new Date().toISOString(),
+  });
+}
+
+export async function getCachedAreas(
+  sessionId: number,
+  userId: number,
+): Promise<SessionAreaWithProgress[] | undefined> {
+  return (await offlineDb.areas.get(`${sessionId}:${userId}`))?.areas;
+}
+
+/** Pending scans on this phone for one area (shown on the employee's area list). */
+export async function countPendingAreaScans(
+  sessionId: number,
+  areaId: number,
+  userId?: number,
+): Promise<number> {
+  return (await getPendingScans(sessionId, userId)).filter((s) => s.areaId === areaId).length;
 }

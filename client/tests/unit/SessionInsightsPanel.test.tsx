@@ -35,6 +35,7 @@ const summary: SessionSummary = {
     },
   ],
   lateScansPending: 2,
+  areas: { total: 0, pending: 0, inProgress: 0, done: 0, recounting: 0, needsReview: 0 },
   topDiscrepancies: [
     {
       productId: 1,

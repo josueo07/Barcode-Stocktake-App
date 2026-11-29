@@ -61,6 +61,35 @@ CREATE TABLE session_expected_quantities (
 );
 CREATE UNIQUE INDEX seq_session_product_idx ON session_expected_quantities (session_id, product_id);
 
+CREATE TABLE session_areas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES stocktake_sessions(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  assigned_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  round INTEGER NOT NULL DEFAULT 1,
+  recount_note TEXT,
+  completed_at TEXT,
+  completed_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX session_areas_session_idx ON session_areas (session_id);
+
+CREATE TABLE area_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES stocktake_sessions(id) ON DELETE CASCADE,
+  area_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  from_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  round INTEGER NOT NULL,
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX area_events_area_idx ON area_events (area_id);
+
 CREATE TABLE scan_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   session_id INTEGER NOT NULL REFERENCES stocktake_sessions(id) ON DELETE CASCADE,
@@ -74,12 +103,18 @@ CREATE TABLE scan_events (
   lot TEXT,
   expiry_date TEXT,
   unit_cost_cents INTEGER,
+  area_id INTEGER REFERENCES session_areas(id) ON DELETE SET NULL,
+  area_round INTEGER,
+  excluded INTEGER NOT NULL DEFAULT 0,
+  review_reason TEXT,
+  reviewed_at TEXT,
   scanned_at TEXT NOT NULL,
   synced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE UNIQUE INDEX scan_session_client_scan_idx ON scan_events (session_id, client_scan_id);
 CREATE INDEX scan_session_barcode_idx ON scan_events (session_id, barcode);
+CREATE INDEX scan_area_idx ON scan_events (area_id);
 
 CREATE TABLE variance_report_snapshots (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

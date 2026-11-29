@@ -31,6 +31,8 @@ const scanSubmissionSchema = z.object({
     .optional(),
   unitCostCents: z.number().int().nonnegative().max(100_000_000).optional(),
   newProductName: z.string().trim().min(1).max(200).optional(),
+  areaId: z.number().int().positive().optional(),
+  areaRound: z.number().int().positive().max(10_000).optional(),
 });
 
 const acceptLateSchema = z.object({

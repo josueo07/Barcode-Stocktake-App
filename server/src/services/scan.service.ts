@@ -8,6 +8,7 @@ import type {
 import type { AppDatabase } from '../db/client';
 import { products, scanEvents, sessionExpectedQuantities, stocktakeSessions } from '../db/schema';
 import { AppError } from '../middleware/errorHandler';
+import { countedScanFilter, markAreaStarted, placeScanInArea } from './area.service';
 
 type ScanEventRow = typeof scanEvents.$inferSelect;
 
@@ -38,6 +39,16 @@ function scanDisposition(db: AppDatabase, sessionId: number): { late: boolean } 
     throw new AppError('Este conteo no ha empezado. Pide a un supervisor que lo inicie.', 409);
   }
   return { late: status === 'completed' };
+}
+
+export function getSessionStatus(db: AppDatabase, sessionId: number): SessionStatus | null {
+  return (
+    db
+      .select({ status: stocktakeSessions.status })
+      .from(stocktakeSessions)
+      .where(eq(stocktakeSessions.id, sessionId))
+      .get()?.status ?? null
+  );
 }
 
 /**
@@ -71,6 +82,9 @@ export function recordScan(
   }
 
   const { late } = scanDisposition(db, sessionId);
+  // Refuses (403) only someone who was never responsible for the area; a reading made before a
+  // reassignment or a recount is kept with its author and area and flagged for the leader.
+  const placement = placeScanInArea(db, sessionId, submission, userId);
   const product =
     findProductByBarcode(db, submission.barcode) ??
     createProductFromScan(db, sessionId, submission.barcode, submission.newProductName);
@@ -89,10 +103,17 @@ export function recordScan(
       expiryDate: submission.expiryDate ?? null,
       unitCostCents: submission.unitCostCents ?? null,
       quantity: submission.quantity ?? 1,
+      areaId: placement.areaId,
+      areaRound: placement.areaRound,
+      excluded: placement.excluded,
+      reviewReason: placement.reviewReason,
       scannedAt: submission.scannedAt,
     })
     .returning()
     .get();
+  if (placement.areaId !== null && !placement.excluded && !late) {
+    markAreaStarted(db, placement.areaId);
+  }
 
   return {
     status: late ? 'late' : 'accepted',
@@ -149,7 +170,7 @@ export function countForScan(
         productId !== null
           ? eq(scanEvents.productId, productId)
           : and(isNull(scanEvents.productId), eq(scanEvents.barcode, barcode)),
-        eq(scanEvents.late, false),
+        countedScanFilter(),
       ),
     )
     .get();
@@ -235,7 +256,7 @@ export function getLiveCounts(db: AppDatabase, sessionId: number): LiveCount[] {
     })
     .from(scanEvents)
     .leftJoin(products, eq(scanEvents.productId, products.id))
-    .where(and(eq(scanEvents.sessionId, sessionId), eq(scanEvents.late, false)))
+    .where(and(eq(scanEvents.sessionId, sessionId), countedScanFilter()))
     .groupBy(scanEvents.barcode, scanEvents.productId)
     .all();
 

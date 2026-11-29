@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-29 (inicio de Inventario JR 2.0 en desarrollo)_
+_Última actualización: 2026-11-29 (fase 2: delegación por áreas)_
 
 ## Objetivo
 
@@ -51,9 +51,41 @@ Otro trabajo de Codex que sigue fuera de `master`: un prototipo de **conteo ráp
 en el Mac, unas 1,500 líneas, probado solo en local y 7 commits detrás). No se integró
 porque es un prototipo; hay que decidir si se adopta.
 
-Siguiente fase operativa: delegación por áreas (responsable, reasignación,
-reconteo y finalización por el empleado). El esquema actual conserva los roles
-supervisor y contador. La portada no introduce cambios de esquema.
+## Delegación por áreas (fase 2 de JR 2.0)
+
+El líder divide cada auditoría en áreas con nombres de la tienda (Pasillo 1, Nevera…) y
+da cada una a un responsable. Pantalla **Áreas** del conteo (`/sessions/:id/areas`):
+
+- Líder: crear, renombrar, asignar y reasignar responsable, ver avance (terminadas, en
+  curso, sin empezar, en reconteo, por revisar), quién contó cada área, pedir reconteo
+  (con nota y, si quiere, otro responsable), reabrir, marcar terminada, borrar un área
+  sin lecturas e historial de cada área. Lista de **lecturas por revisar** con
+  «Mantener» o «Excluir».
+- Empleado: **Mis áreas** (solo las suyas, también sin conexión con la última copia del
+  teléfono), «Escanear en …», lecturas sin enviar del teléfono y «Marcar terminada».
+  Escanear pide el área si tiene varias. La portada lleva al empleado a «Mis áreas».
+- Cada escaneo guarda autor, área y ronda (`scan_events.area_id`, `area_round`). Un
+  reconteo abre una ronda nueva: las lecturas anteriores quedan guardadas pero
+  `excluded` (no cuentan). Reporte, conteo en vivo, resumen y Excel cuentan solo lecturas
+  no tardías y no excluidas. El Excel «Detalle de escaneos» añade Área, Ronda y Estado.
+- El servidor protege los permisos: solo el líder administra áreas y revisa; un empleado
+  solo ve sus áreas, solo termina las suyas y no puede escanear en un área que nunca fue
+  suya (403). Una lectura hecha antes de una reasignación, después de terminar el área,
+  de una ronda sustituida o sin área se **conserva** y queda marcada para el líder
+  (`review_reason`). Reintentos: el mismo `clientScanId` da un solo registro.
+- Conteos y escaneos anteriores a las áreas siguen igual (sin área, sin marca).
+- Migración aditiva `0005_areas` (tablas `session_areas`, `area_events`; columnas nuevas
+  en `scan_events`). Probada sobre una copia de desarrollo con datos de la versión
+  anterior: conserva escaneos y totales, `integrity_check` ok. **No aplicada en el piloto.**
+- Código: `server/src/services/area.service.ts`, `server/src/routes/areas.routes.ts`,
+  `client/src/pages/AreasPage.tsx`, `client/src/api/areas.ts`, `client/src/styles/areas.css`.
+  Pruebas: `server/tests/integration/areas.test.ts` (líder + dos empleados, mismo producto
+  en dos áreas, desconexión, reasignación, reconteo, reconexión),
+  `migrationAreas.test.ts`, `client/tests/integration/AreasPage.test.tsx`.
+
+Falta de esta fase: prueba en iPhone físico; decidir si el prototipo de conteo rápido
+(fase 3) se adopta. Los roles siguen siendo supervisor (líder) y contador (empleado);
+administrador es de la fase 4.
 
 ## Piloto activo en Contabo
 
@@ -160,7 +192,6 @@ Pendiente de decidir:
 ## Ideas no aprobadas todavía
 
 - Escaneo continuo (sin pantalla de cantidad) para productos de 1 en 1.
-- Asignar pasillos o zonas a cada contador.
 - Barra inferior de pestañas (Inicio, Conteos, Escanear, Reporte, Ajustes), como en la
   propuesta de Josue del 29 de noviembre.
 - Mostrar al supervisor los escaneos con «Error» que quedan en los teléfonos (hoy solo
