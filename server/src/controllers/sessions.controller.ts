@@ -8,6 +8,7 @@ import { AppError } from '../middleware/errorHandler';
 import { importInventoryFile } from '../services/csvImport.service';
 import { persistVarianceReportSnapshot } from '../services/varianceReport.service';
 import { findProductByBarcode } from '../services/scan.service';
+import { getSessionsOverview, getSessionSummary } from '../services/insights.service';
 
 /** The only status changes allowed: a count starts once and closes once, never reopens. */
 const ALLOWED_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
@@ -40,6 +41,23 @@ export function getSession(db: AppDatabase): RequestHandler {
   return (req, res, next) => {
     try {
       res.json({ session: getSessionOrThrow(db, Number(req.params.id)) });
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+export function getSessionsOverviewHandler(db: AppDatabase): RequestHandler {
+  return (_req, res) => {
+    res.json({ overview: getSessionsOverview(db) });
+  };
+}
+
+export function getSessionInsights(db: AppDatabase): RequestHandler {
+  return (req, res, next) => {
+    try {
+      const session = getSessionOrThrow(db, Number(req.params.id));
+      res.json({ summary: getSessionSummary(db, session) });
     } catch (err) {
       next(err);
     }

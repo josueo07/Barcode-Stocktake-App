@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-29 (segunda revisión de errores)_
+_Última actualización: 2026-11-29 (panel del líder)_
 
 ## Objetivo
 
@@ -32,6 +32,7 @@ Base: fork de `ColterPan/Barcode-Stocktake-App` (MIT) en `josueo07/Barcode-Stock
 | **Un solo supervisor** y varios contadores (el servidor rechaza un segundo supervisor) | `assertNoOtherSupervisor` en `auth.service.ts` | #5 |
 | Perfil de cada persona: nombre, rol, actividad (escaneos, unidades, conteos), cambiar su PIN, cerrar sesión | `client/src/pages/ProfilePage.tsx`, `/api/auth/me*` | #5 |
 | Pantalla Personas: supervisor arriba, lista de contadores, añadir contador | `client/src/pages/UsersPage.tsx` | #5 |
+| **Panel del líder (supervisor)**. Inicio: conteos por estado, accesos rápidos (Nuevo conteo, Escanear, Reporte, Personas), «Continuar trabajando» con avance real, buscador y filtros. Resumen de cada conteo: % de productos contados, ritmo de la última hora, alertas (tardíos, códigos sin nombre, fuera del archivo, nadie escaneando 15 min, cerrado con productos sin contar), cuadran/faltan/sobran/sin contar, diferencia en $, mayores diferencias, pendientes de contar y avance por contador. Conteo en vivo con buscador y filtros. El contador ve un acceso directo a Escanear | `client/src/pages/SessionListPage.tsx`, `client/src/components/dashboard/SessionInsightsPanel.tsx`, `server/src/services/insights.service.ts` (`/api/sessions/overview`, `/api/sessions/:id/summary`) | este PR |
 
 ## Piloto activo en Contabo
 
@@ -127,3 +128,7 @@ Pendiente de decidir:
 
 - Escaneo continuo (sin pantalla de cantidad) para productos de 1 en 1.
 - Asignar pasillos o zonas a cada contador.
+- Barra inferior de pestañas (Inicio, Conteos, Escanear, Reporte, Ajustes), como en la
+  propuesta de Josue del 29 de noviembre.
+- Mostrar al supervisor los escaneos con «Error» que quedan en los teléfonos (hoy solo
+  los ve cada teléfono; el servidor no los recibe).

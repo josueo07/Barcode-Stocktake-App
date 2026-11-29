@@ -33,6 +33,10 @@ const supervisorAuth: AuthContextValue = {
   updateCurrentUser: () => {},
 };
 
+const noOverview = http.get(`${config.apiBaseUrl}/api/sessions/overview`, () =>
+  HttpResponse.json({ overview: [] }),
+);
+
 function renderPage() {
   return render(
     <AuthContext.Provider value={supervisorAuth}>
@@ -47,6 +51,7 @@ describe('SessionListPage', () => {
   afterEach(() => vi.restoreAllMocks());
   it('shows the delete action for drafts and active sessions', async () => {
     server.use(
+      noOverview,
       http.get(`${config.apiBaseUrl}/api/sessions`, () =>
         HttpResponse.json({ sessions: [draftSession, activeSession] }),
       ),
@@ -55,7 +60,6 @@ describe('SessionListPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByText('Draft Session')).toBeInTheDocument());
-    expect(screen.getByText('Active Session')).toBeInTheDocument();
 
     const items = screen.getAllByRole('listitem');
     const draftItem = items.find((li) => li.textContent?.includes('Draft Session'));
@@ -73,6 +77,7 @@ describe('SessionListPage', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
     let sessions = [draftSession];
     server.use(
+      noOverview,
       http.get(`${config.apiBaseUrl}/api/sessions`, () => HttpResponse.json({ sessions })),
       http.delete(`${config.apiBaseUrl}/api/sessions/1`, ({ request }) => {
         expect(new URL(request.url).searchParams.get('confirm')).toBe('true');
@@ -97,14 +102,12 @@ describe('SessionListPage', () => {
   it('shows an error banner when delete fails and keeps the session listed', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     server.use(
+      noOverview,
       http.get(`${config.apiBaseUrl}/api/sessions`, () =>
         HttpResponse.json({ sessions: [draftSession] }),
       ),
       http.delete(`${config.apiBaseUrl}/api/sessions/1`, () =>
-        HttpResponse.json(
-          { error: { message: 'No se pudo borrar el conteo.' } },
-          { status: 409 },
-        ),
+        HttpResponse.json({ error: { message: 'No se pudo borrar el conteo.' } }, { status: 409 }),
       ),
     );
 
@@ -118,5 +121,66 @@ describe('SessionListPage', () => {
       expect(screen.getByText(/no se pudo borrar el conteo/i)).toBeInTheDocument(),
     );
     expect(screen.getByText('Draft Session')).toBeInTheDocument();
+  });
+
+  it('shows the leader home: counts by status, quick actions and progress of active counts', async () => {
+    server.use(
+      http.get(`${config.apiBaseUrl}/api/sessions`, () =>
+        HttpResponse.json({
+          sessions: [
+            draftSession,
+            activeSession,
+            { ...draftSession, id: 3, name: 'Cerrado 2025', status: 'completed' },
+          ],
+        }),
+      ),
+      http.get(`${config.apiBaseUrl}/api/sessions/overview`, () =>
+        HttpResponse.json({
+          overview: [
+            {
+              sessionId: 2,
+              expectedProducts: 200,
+              countedExpectedProducts: 50,
+              scans: 80,
+              countedUnits: 310,
+              lastScanAt: new Date().toISOString(),
+              lateScansPending: 0,
+            },
+            {
+              sessionId: 3,
+              expectedProducts: 0,
+              countedExpectedProducts: 0,
+              scans: 4,
+              countedUnits: 4,
+              lastScanAt: null,
+              lateScansPending: 2,
+            },
+          ],
+        }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText('50 de 200 productos')).toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Hola, Sup' })).toBeInTheDocument();
+    expect(screen.getByText('25% contado')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: /active session/i })).toHaveAttribute(
+      'aria-valuenow',
+      '25',
+    );
+    expect(screen.getByRole('button', { name: 'Ver en curso: 1' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /escanear active session/i })).toHaveAttribute(
+      'href',
+      '/sessions/2/scan',
+    );
+    expect(screen.getByText('2 tardíos')).toBeInTheDocument();
+
+    // Filter the list to closed counts.
+    await user.click(screen.getByRole('button', { name: 'Cerrados' }));
+    const list = screen.getByRole('list');
+    expect(within(list).getByText('Cerrado 2025')).toBeInTheDocument();
+    expect(within(list).queryByText('Draft Session')).not.toBeInTheDocument();
   });
 });

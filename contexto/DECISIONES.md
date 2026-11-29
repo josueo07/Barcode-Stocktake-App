@@ -2,6 +2,14 @@
 
 Cada entrada: fecha, decisión y por qué. La más nueva arriba.
 
+- **2026-11-29 — Panel del líder con datos reales.** Josue pidió una interfaz del líder más
+  útil, con análisis, fácil y rápida, y mandó una propuesta de pantalla de inicio como
+  inspiración. Se tomaron las ideas que la app ya puede respaldar con datos (avance,
+  diferencias, contadores, alertas, accesos rápidos); no se añadieron secciones sin datos
+  detrás (comparar inventarios, comercios). El análisis lo calcula el servidor y solo lo ve
+  el supervisor. El avance cuenta productos del archivo con cantidad mayor que 0 que se han
+  escaneado al menos una vez.
+
 - **2026-11-29 — El reporte de un conteo cerrado es la copia guardada.** Al cerrar
   (y al aceptar escaneos tardíos) se guarda una copia del reporte; desde ahora es la que
   se muestra y se descarga, para que un inventario terminado no cambie si luego se

@@ -43,3 +43,10 @@ export type {
   UserSummary,
   ProfileStats,
 } from './types/auth.js';
+
+export type {
+  SessionOverview,
+  CounterActivity,
+  InsightProduct,
+  SessionSummary,
+} from './types/insights.js';

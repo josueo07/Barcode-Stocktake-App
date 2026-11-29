@@ -45,7 +45,7 @@ export function LateScansPanel({ sessionId, onAccepted }: LateScansPanelProps) {
   if (scans.length === 0 && !error) return null;
 
   return (
-    <section className="late-scans">
+    <section className="late-scans" id="escaneos-tardios">
       <h2>Escaneos después del cierre ({scans.length})</h2>
       <p>
         Llegaron al servidor después de cerrar el conteo y no están en los totales. Acéptalos si se
