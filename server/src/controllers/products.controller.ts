@@ -47,9 +47,13 @@ export function createProduct(db: AppDatabase): RequestHandler {
       category?: string | null;
     };
 
-    const existing = db.select().from(products).where(eq(products.barcode, barcode)).get();
+    const existing = findProductByBarcode(db, barcode);
     if (existing) {
-      next(new AppError(`A product with barcode "${barcode}" already exists`, 409));
+      next(new AppError(`Ya existe un producto con el código "${existing.barcode}".`, 409));
+      return;
+    }
+    if (db.select().from(products).where(eq(products.sku, sku)).get()) {
+      next(new AppError(`Ya existe un producto con el SKU "${sku}".`, 409));
       return;
     }
 

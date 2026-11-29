@@ -1,7 +1,13 @@
 import type { RequestHandler } from 'express';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Server as SocketIOServer } from 'socket.io';
-import { MAX_BATCH_SCAN_SIZE, SOCKET_EVENTS, type ScanSubmission } from '@barcode-stocktake/shared';
+import type { ZodTypeAny } from 'zod';
+import {
+  MAX_BATCH_SCAN_SIZE,
+  SOCKET_EVENTS,
+  type BatchScanItemResult,
+  type ScanSubmission,
+} from '@barcode-stocktake/shared';
 import type { AppDatabase } from '../db/client';
 import { scanEvents, stocktakeSessions } from '../db/schema';
 import { AppError } from '../middleware/errorHandler';
@@ -15,8 +21,8 @@ import {
   type RecordScanResult,
 } from '../services/scan.service';
 import {
-  buildVarianceReport,
   persistVarianceReportSnapshot,
+  reportForSession,
   toCsv,
   toXlsx,
 } from '../services/varianceReport.service';
@@ -67,20 +73,48 @@ export function submitScan(db: AppDatabase, io?: SocketIOServer): RequestHandler
   };
 }
 
-export function submitScanBatch(db: AppDatabase, io?: SocketIOServer): RequestHandler {
+export function submitScanBatch(
+  db: AppDatabase,
+  io: SocketIOServer | undefined,
+  itemSchema: ZodTypeAny,
+): RequestHandler {
   return (req, res, next) => {
     try {
       const id = Number(req.params.id);
       getSessionOrThrow(db, id);
 
-      const { scans } = req.body as { scans: ScanSubmission[] };
+      const { scans } = req.body as { scans: unknown[] };
       if (scans.length > MAX_BATCH_SCAN_SIZE) {
         next(new AppError(`Batch too large (max ${MAX_BATCH_SCAN_SIZE} scans per request)`, 400));
         return;
       }
 
-      const { results, accepted } = recordScanBatch(db, id, scans, req.user?.id ?? null);
+      // Results keep the order of the request: the phone matches them by position.
+      const slots: (BatchScanItemResult | ScanSubmission)[] = scans.map((raw) => {
+        const parsed = itemSchema.safeParse(raw);
+        if (parsed.success) return parsed.data as ScanSubmission;
+        const clientScanId =
+          raw && typeof (raw as { clientScanId?: unknown }).clientScanId === 'string'
+            ? (raw as { clientScanId: string }).clientScanId
+            : '';
+        return {
+          clientScanId,
+          status: 'error' as const,
+          error: 'Escaneo no válido (revisa el código, la cantidad o el nombre).',
+        };
+      });
+      const valid = slots.filter((slot): slot is ScanSubmission => !('status' in slot));
+
+      const { results: validResults, accepted } = recordScanBatch(
+        db,
+        id,
+        valid,
+        req.user?.id ?? null,
+      );
       accepted.forEach((result) => emitCountUpdate(io, id, result));
+
+      let cursor = 0;
+      const results = slots.map((slot) => ('status' in slot ? slot : validResults[cursor++]!));
       res.json({ results });
     } catch (err) {
       next(err);
@@ -164,8 +198,7 @@ export function getVarianceReport(db: AppDatabase): RequestHandler {
   return (req, res, next) => {
     try {
       const id = Number(req.params.id);
-      getSessionOrThrow(db, id);
-      res.json({ report: buildVarianceReport(db, id) });
+      res.json({ report: reportForSession(db, getSessionOrThrow(db, id)) });
     } catch (err) {
       next(err);
     }
@@ -176,9 +209,7 @@ export function exportVarianceReport(db: AppDatabase): RequestHandler {
   return (req, res, next) => {
     try {
       const id = Number(req.params.id);
-      getSessionOrThrow(db, id);
-
-      const report = buildVarianceReport(db, id);
+      const report = reportForSession(db, getSessionOrThrow(db, id));
       const csv = toCsv(report);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader(
@@ -197,7 +228,7 @@ export function exportVarianceReportXlsx(db: AppDatabase): RequestHandler {
     try {
       const id = Number(req.params.id);
       const session = getSessionOrThrow(db, id);
-      const buffer = await toXlsx(db, buildVarianceReport(db, id), session.name);
+      const buffer = await toXlsx(db, reportForSession(db, session), session.name);
       res.setHeader(
         'Content-Type',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

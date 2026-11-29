@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ScanEntryPanel } from '../../src/components/scanner/ScanEntryPanel';
@@ -91,5 +91,35 @@ describe('ScanEntryPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent(/entero de 1 o más/);
+  });
+
+  it('saves only once when Guardar is tapped twice quickly', async () => {
+    window.localStorage.clear();
+    let finish: () => void = () => {};
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(
+      <ScanEntryPanel barcode="123" costEnabled={false} onSave={onSave} onCancel={() => {}} />,
+    );
+    const button = screen.getByRole('button', { name: 'Guardar' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeDisabled();
+    finish();
+  });
+
+  it('lets the counter try again if saving on the phone fails', async () => {
+    window.localStorage.clear();
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('IndexedDB'))
+      .mockResolvedValue(undefined);
+    render(
+      <ScanEntryPanel barcode="123" costEnabled={false} onSave={onSave} onCancel={() => {}} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No se pudo guardar/);
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 });

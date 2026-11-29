@@ -2,6 +2,16 @@
 
 Cada entrada: fecha, decisión y por qué. La más nueva arriba.
 
+- **2026-11-29 — El reporte de un conteo cerrado es la copia guardada.** Al cerrar
+  (y al aceptar escaneos tardíos) se guarda una copia del reporte; desde ahora es la que
+  se muestra y se descarga, para que un inventario terminado no cambie si luego se
+  edita el catálogo. Los conteos cerrados antes de que existiera esa copia se calculan
+  como antes.
+- **2026-11-29 — Reimportar reemplaza el archivo anterior.** Las cantidades esperadas
+  que venían de un archivo y ya no aparecen en el nuevo se quitan; las añadidas a mano
+  se conservan.
+- **2026-11-29 — Coma decimal en CSV con punto y coma.** Es el formato de Excel en
+  español. Un número que pueda leerse de dos maneras se reporta como error de fila.
 - **2026-11-22 — Solo códigos de barras, sin QR.** Josue lo pidió. El escáner lee
   EAN, UPC y Code 128; se quitó la lectura de QR (jsQR) que se había añadido.
 - **2026-11-22 — Borrado confirmado en cualquier estado.** Josue autorizó

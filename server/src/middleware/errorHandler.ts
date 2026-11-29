@@ -24,6 +24,17 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // Malformed or oversized JSON bodies from express.json() are client errors, not crashes.
+  const bodyError = err as { type?: string; status?: number };
+  if (bodyError?.type === 'entity.parse.failed') {
+    res.status(400).json({ error: { message: 'El cuerpo de la petición no es JSON válido.' } });
+    return;
+  }
+  if (bodyError?.type === 'entity.too.large') {
+    res.status(413).json({ error: { message: 'La petición es demasiado grande.' } });
+    return;
+  }
+
   logger.error({ err }, 'Unhandled error');
   res.status(500).json({ error: { message: 'Internal server error' } });
 };

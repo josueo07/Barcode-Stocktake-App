@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-22 (UPC de 12 dígitos)_
+_Última actualización: 2026-11-29 (segunda revisión de errores)_
 
 ## Objetivo
 
@@ -79,6 +79,34 @@ Arreglado:
 - Al importar, un UPC escrito con espacios o guiones («8 01108 11003 1») se guarda
   sin ellos; un código en notación científica de Excel («8.01108E+11») se rechaza
   con un aviso para guardar la columna como texto.
+
+## Revisión del 29 de noviembre
+
+Arreglado:
+- El registro del servidor ya no guarda el login de cada persona (el encabezado
+  `Authorization` sale como «[oculto]» en `docker compose logs`).
+- Un escaneo inválido (por ejemplo, un código escrito a mano de más de 64
+  caracteres) ya no traba la cola del teléfono: el servidor lo marca como «Error»
+  y acepta los demás del mismo envío. La app limita ese campo a 64 caracteres.
+- Un doble toque en «Guardar» ya no cuenta el escaneo dos veces.
+- Importar: en CSV separados por punto y coma, la coma es el decimal
+  («12,50» = $12.50). En los demás, «12,50» también es $12.50 y «1,234.50» es
+  $1,234.50. Un número dudoso («1,5» como cantidad) se reporta en vez de leerse mal.
+- Volver a importar reemplaza el archivo anterior: se quitan las cantidades
+  esperadas que ya no aparecen. Las que se añadieron a mano y las de filas con
+  error se conservan.
+- Importar archivos grandes es más rápido (8,000 filas: de 3.6 s a 1.3 s) y el
+  tiempo ya no se dispara con el tamaño.
+- Añadir un esperado a mano encuentra el producto aunque cambien los ceros al
+  inicio, y un SKU repetido da un mensaje claro en vez de un error 500.
+- El reporte de un conteo cerrado sale de la copia guardada al cerrarlo (o al
+  aceptar escaneos tardíos), así que no cambia si luego se renombra un producto.
+  Crear un producto al escanear ya no toca los escaneos de otros conteos.
+- Un JSON mal formado responde 400 en vez de 500.
+
+Sin arreglar (menores): no hay límite de intentos del PIN actual en «Cambiar PIN»;
+los escaneos tardíos se pueden aceptar pero no rechazar; la migración `0001` crea
+`user_id` sin `ON DELETE SET NULL`.
 
 Pendiente de decidir:
 - `react-router-dom` 6 tiene dos avisos moderados (redirección con `\` en

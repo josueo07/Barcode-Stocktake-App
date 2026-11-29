@@ -161,6 +161,7 @@ export function ScanPage() {
           <input
             inputMode="numeric"
             placeholder="Escribe el código"
+            maxLength={64}
             aria-label="Escribir el código a mano"
             value={typedBarcode}
             onChange={(e) => setTypedBarcode(e.target.value)}

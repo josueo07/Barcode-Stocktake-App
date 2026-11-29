@@ -7,6 +7,7 @@ import { products, sessionExpectedQuantities, stocktakeSessions } from '../db/sc
 import { AppError } from '../middleware/errorHandler';
 import { importInventoryFile } from '../services/csvImport.service';
 import { persistVarianceReportSnapshot } from '../services/varianceReport.service';
+import { findProductByBarcode } from '../services/scan.service';
 
 /** The only status changes allowed: a count starts once and closes once, never reopens. */
 const ALLOWED_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
@@ -135,12 +136,7 @@ export function deleteSession(db: AppDatabase): RequestHandler {
       const existing = getSessionOrThrow(db, id);
 
       if (existing.status !== 'draft' && req.query.confirm !== 'true') {
-        next(
-          new AppError(
-            'Confirma el borrado permanente de este conteo y sus datos.',
-            409,
-          ),
-        );
+        next(new AppError('Confirma el borrado permanente de este conteo y sus datos.', 409));
         return;
       }
 
@@ -224,7 +220,8 @@ export function addManualExpectedQuantity(db: AppDatabase, io?: SocketIOServer):
         sku?: string;
       };
 
-      let product = db.select().from(products).where(eq(products.barcode, barcode)).get();
+      // Same matching as scans: "012345678905" and "12345678905" are the same product.
+      let product = findProductByBarcode(db, barcode);
       if (!product) {
         if (!name || !sku) {
           next(
@@ -233,6 +230,10 @@ export function addManualExpectedQuantity(db: AppDatabase, io?: SocketIOServer):
               400,
             ),
           );
+          return;
+        }
+        if (db.select().from(products).where(eq(products.sku, sku)).get()) {
+          next(new AppError(`Ya existe un producto con el SKU "${sku}".`, 409));
           return;
         }
         product = db.insert(products).values({ sku, barcode, name }).returning().get();

@@ -1,10 +1,10 @@
 import { parse } from 'csv-parse/sync';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import type { CsvImportSummary } from '@barcode-stocktake/shared';
 import type { AppDatabase } from '../db/client';
 import { products, sessionExpectedQuantities } from '../db/schema';
-import { findProductByBarcode } from './scan.service';
+import { barcodeKey } from './scan.service';
 
 type Field = 'barcode' | 'name' | 'qty' | 'cost' | 'sku' | 'category';
 
@@ -81,19 +81,44 @@ function mapHeader(row: string[]): Partial<Record<Field, number>> {
   return columns;
 }
 
+/**
+ * Turns a number as written in the file into plain "1234.5" form, or null if it's unclear.
+ * With decimalComma (semicolon CSVs from Spanish-language Excel) "12,50" is 12.5 and
+ * "1.234,50" is 1234.5. Otherwise "1,234.50" is 1234.5, and "12,50" (two digits after the
+ * comma, so it can't be a thousands separator) is 12.5. Anything ambiguous returns null so
+ * the row is reported instead of being read as a value 100 times too big.
+ */
+export function normalizeNumber(raw: string, decimalComma = false): string | null {
+  const cleaned = raw.replace(/[$\s]/g, '');
+  if (/^\d+$/.test(cleaned)) return cleaned;
+  if (decimalComma) {
+    if (/^\d+,\d+$/.test(cleaned)) return cleaned.replace(',', '.');
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+      return cleaned.replace(/\./g, '').replace(',', '.');
+    }
+    // "12.5" / "12.50": one or two decimals can't be a thousands group.
+    if (/^\d+\.\d{1,2}$/.test(cleaned)) return cleaned;
+    return null;
+  }
+  if (/^\d+\.\d+$/.test(cleaned)) return cleaned;
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) return cleaned.replace(/,/g, '');
+  if (/^\d+,\d{1,2}$/.test(cleaned)) return cleaned.replace(',', '.');
+  return null;
+}
+
 /** "1,200" → 1200, "12.0" → 12. Returns null when the text isn't a whole non-negative number. */
-export function parseQuantity(raw: string): number | null {
-  const cleaned = raw.replace(/[,\s]/g, '');
-  if (cleaned === '' || !/^\d+(\.0+)?$/.test(cleaned)) return null;
-  return Number.parseInt(cleaned, 10);
+export function parseQuantity(raw: string, decimalComma = false): number | null {
+  const normalized = normalizeNumber(raw, decimalComma);
+  if (normalized === null || !/^\d+(\.0+)?$/.test(normalized)) return null;
+  return Number.parseInt(normalized, 10);
 }
 
 /** "$1,234.50" → 123450 cents. Returns null for blanks or text that isn't an amount. */
-export function parseCostCents(raw: string): number | null | 'invalid' {
-  const cleaned = raw.replace(/[$,\s]/g, '');
-  if (cleaned === '') return null;
-  if (!/^\d+(\.\d+)?$/.test(cleaned)) return 'invalid';
-  return Math.round(Number(cleaned) * 100);
+export function parseCostCents(raw: string, decimalComma = false): number | null | 'invalid' {
+  if (raw.replace(/[$\s]/g, '') === '') return null;
+  const normalized = normalizeNumber(raw, decimalComma);
+  if (normalized === null) return 'invalid';
+  return Math.round(Number(normalized) * 100);
 }
 
 function emptySummary(): CsvImportSummary {
@@ -106,7 +131,7 @@ function emptySummary(): CsvImportSummary {
   };
 }
 
-function parseCsvRows(fileBuffer: Buffer): string[][] {
+function parseCsvRows(fileBuffer: Buffer): { rows: string[][]; delimiter: string } {
   const text = fileBuffer.toString('utf8').replace(/^\ufeff/, '');
   const options = { skip_empty_lines: true, trim: true, relax_column_count: true };
   const delimiter = [',', ';', '\t'].find((candidate) => {
@@ -127,7 +152,8 @@ function parseCsvRows(fileBuffer: Buffer): string[][] {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const fallback =
     (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
-  return parse(text, { ...options, delimiter: delimiter ?? fallback }) as string[][];
+  const chosen = delimiter ?? fallback;
+  return { rows: parse(text, { ...options, delimiter: chosen }) as string[][], delimiter: chosen };
 }
 
 function cellText(value: ExcelJS.CellValue): string {
@@ -167,6 +193,8 @@ function isXlsx(fileBuffer: Buffer, filename?: string): boolean {
 interface QuantityMapping {
   requireQuantity?: boolean;
   quantityColumn?: number;
+  /** Numbers use a decimal comma ("12,50"); true for semicolon-separated CSVs. */
+  decimalComma?: boolean;
 }
 
 /**
@@ -205,15 +233,50 @@ export function importCsv(
   fileBuffer: Buffer,
   mapping?: QuantityMapping,
 ): CsvImportSummary {
-  let rows: string[][];
+  let parsed: { rows: string[][]; delimiter: string };
   try {
-    rows = parseCsvRows(fileBuffer);
+    parsed = parseCsvRows(fileBuffer);
   } catch (err) {
     const summary = emptySummary();
     summary.errors.push({ row: 0, message: `No se pudo leer el CSV: ${(err as Error).message}` });
     return summary;
   }
-  return importRows(db, sessionId, rows, mapping);
+  return importRows(db, sessionId, parsed.rows, {
+    ...mapping,
+    decimalComma: parsed.delimiter === ';',
+  });
+}
+
+/**
+ * In-memory index of the catalog for one import, so each row's lookup doesn't scan the whole
+ * products table (an 8,000-row file used to block the server for seconds). Same matching as
+ * findProductByBarcode: exact barcode first, then the same digits with other leading zeros.
+ */
+class CatalogIndex {
+  private exact = new Map<string, number>();
+  private byKey = new Map<string, number>();
+
+  constructor(db: AppDatabase) {
+    for (const row of db
+      .select({ id: products.id, barcode: products.barcode })
+      .from(products)
+      .all()) {
+      this.add(row.id, row.barcode);
+    }
+  }
+
+  add(id: number, barcode: string) {
+    if (!this.exact.has(barcode)) this.exact.set(barcode, id);
+    const key = barcodeKey(barcode);
+    if (/^\d+$/.test(key) && !this.byKey.has(key)) this.byKey.set(key, id);
+  }
+
+  find(barcode: string): number | undefined {
+    const exact = this.exact.get(barcode);
+    if (exact !== undefined) return exact;
+    const key = barcodeKey(barcode);
+    return /^\d+$/.test(key) ? this.byKey.get(key) : undefined;
+  }
 }
 
 function uniqueSku(db: AppDatabase, wanted: string, barcode: string, productId?: number): string {
@@ -281,8 +344,13 @@ function importRows(
   // Totals per product for this file, so a UPC listed twice (e.g. two lots) adds up.
   const expected = new Map<number, { qty: number; unitCostCents: number | null }>();
   const touched = new Set<number>();
+  // Products whose row was skipped for a bad quantity or cost: keep their previous expected
+  // quantity rather than dropping it on re-import.
+  const keepPrevious = new Set<number>();
+  const decimalComma = mapping.decimalComma ?? false;
 
   return db.transaction(() => {
+    const catalog = new CatalogIndex(db);
     rows.slice(headerIndex + 1).forEach((row, offset) => {
       const rowNumber = headerIndex + offset + 2; // 1-based, after the header row
       // "8 01108 11003 1" or "8-01108-11003-1" (as printed on the box) → "801108110031".
@@ -294,6 +362,8 @@ function importRows(
       const skip = (message: string) => {
         summary.rowsSkipped += 1;
         summary.errors.push({ row: rowNumber, message });
+        const known = barcode ? catalog.find(barcode) : undefined;
+        if (known !== undefined) keepPrevious.add(known);
       };
 
       if (/^\d+(\.\d+)?e\+\d+$/i.test(barcode)) {
@@ -311,14 +381,14 @@ function importRows(
       let qty: number | null = null;
       if (hasQty) {
         const rawQty = get(row, 'qty');
-        qty = rawQty === '' ? 0 : parseQuantity(rawQty);
+        qty = rawQty === '' ? 0 : parseQuantity(rawQty, decimalComma);
         if (qty === null) {
           skip(`Cantidad no válida "${rawQty}" (debe ser un número entero, 0 o más).`);
           return;
         }
       }
 
-      const cost = parseCostCents(get(row, 'cost'));
+      const cost = parseCostCents(get(row, 'cost'), decimalComma);
       if (cost === 'invalid') {
         skip(`Costo no válido "${get(row, 'cost')}".`);
         return;
@@ -327,7 +397,11 @@ function importRows(
       const sku = get(row, 'sku');
       const category = get(row, 'category') || null;
       const now = new Date().toISOString();
-      const existing = findProductByBarcode(db, barcode);
+      const existingId = catalog.find(barcode);
+      const existing =
+        existingId === undefined
+          ? undefined
+          : db.select().from(products).where(eq(products.id, existingId)).get();
 
       let productId: number;
       if (existing) {
@@ -349,6 +423,7 @@ function importRows(
           .returning()
           .get();
         productId = inserted.id;
+        catalog.add(inserted.id, barcode);
         summary.productsCreated += 1;
       }
       touched.add(productId);
@@ -361,6 +436,33 @@ function importRows(
         });
       }
     });
+
+    // A corrected file replaces the previous one: expected quantities that came from an
+    // earlier import and are no longer in this file are removed (manual entries stay).
+    // (Only when the file brought at least one valid quantity, so an unreadable file can't
+    // wipe the previous one.)
+    if (hasQty && expected.size > 0) {
+      const stale = db
+        .select({
+          id: sessionExpectedQuantities.id,
+          productId: sessionExpectedQuantities.productId,
+        })
+        .from(sessionExpectedQuantities)
+        .where(
+          and(
+            eq(sessionExpectedQuantities.sessionId, sessionId),
+            eq(sessionExpectedQuantities.source, 'csv_import'),
+          ),
+        )
+        .all()
+        .filter((row) => !expected.has(row.productId) && !keepPrevious.has(row.productId))
+        .map((row) => row.id);
+      for (let i = 0; i < stale.length; i += 500) {
+        db.delete(sessionExpectedQuantities)
+          .where(inArray(sessionExpectedQuantities.id, stale.slice(i, i + 500)))
+          .run();
+      }
+    }
 
     for (const [productId, { qty, unitCostCents }] of expected) {
       db.insert(sessionExpectedQuantities)

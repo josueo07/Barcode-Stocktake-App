@@ -73,7 +73,7 @@ export function recordScan(
   const { late } = scanDisposition(db, sessionId);
   const product =
     findProductByBarcode(db, submission.barcode) ??
-    createProductFromScan(db, submission.barcode, submission.newProductName);
+    createProductFromScan(db, sessionId, submission.barcode, submission.newProductName);
 
   const inserted = db
     .insert(scanEvents)
@@ -182,7 +182,7 @@ export function findProductByBarcode(db: AppDatabase, barcode: string) {
  * A product that wasn't in the pharmacy's file, created on the spot from the name the counter
  * typed. Its SKU is the barcode (or barcode-suffixed if that SKU is already taken).
  */
-function createProductFromScan(db: AppDatabase, barcode: string, name?: string) {
+function createProductFromScan(db: AppDatabase, sessionId: number, barcode: string, name?: string) {
   const trimmed = name?.trim();
   if (!trimmed) return undefined;
   let sku = barcode;
@@ -190,10 +190,17 @@ function createProductFromScan(db: AppDatabase, barcode: string, name?: string) 
     sku = `${barcode}-${n}`;
   }
   const created = db.insert(products).values({ sku, barcode, name: trimmed }).returning().get();
-  // Earlier scans of this code (before anyone typed a name) now belong to the new product.
+  // Earlier scans of this code in this count (before anyone typed a name) now belong to the
+  // new product. Other counts are left alone so a closed count's report never changes.
   db.update(scanEvents)
     .set({ productId: created.id })
-    .where(and(eq(scanEvents.barcode, barcode), isNull(scanEvents.productId)))
+    .where(
+      and(
+        eq(scanEvents.sessionId, sessionId),
+        eq(scanEvents.barcode, barcode),
+        isNull(scanEvents.productId),
+      ),
+    )
     .run();
   return created;
 }

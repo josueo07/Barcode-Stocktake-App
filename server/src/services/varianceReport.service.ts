@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import type { VarianceReport, VarianceReportRow } from '@barcode-stocktake/shared';
 import type { AppDatabase } from '../db/client';
@@ -142,6 +142,39 @@ export function persistVarianceReportSnapshot(db: AppDatabase, sessionId: number
     .values({ sessionId, generatedAt: report.generatedAt, data: report })
     .run();
   return report;
+}
+
+function isCompleteReport(data: unknown): data is VarianceReport {
+  const report = data as Partial<VarianceReport> | null;
+  return (
+    !!report &&
+    Array.isArray(report.rows) &&
+    typeof report.costEnabled === 'boolean' &&
+    !!report.totals &&
+    'valueVarianceCents' in report.totals
+  );
+}
+
+/**
+ * The report to show or download. A closed count uses the copy frozen when it closed (or when
+ * late scans were last accepted), so later catalog changes — a new import in another count,
+ * a renamed product — never rewrite a finished inventory. Open counts, and closed counts from
+ * before snapshots had today's shape, are calculated live.
+ */
+export function reportForSession(
+  db: AppDatabase,
+  session: { id: number; status: string },
+): VarianceReport {
+  if (session.status === 'completed') {
+    const latest = db
+      .select({ data: varianceReportSnapshots.data })
+      .from(varianceReportSnapshots)
+      .where(eq(varianceReportSnapshots.sessionId, session.id))
+      .orderBy(desc(varianceReportSnapshots.id))
+      .get();
+    if (latest && isCompleteReport(latest.data)) return latest.data;
+  }
+  return buildVarianceReport(db, session.id);
 }
 
 /**

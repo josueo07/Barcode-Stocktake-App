@@ -33,10 +33,10 @@ const updateSessionSchema = z.object({
 });
 
 const manualExpectedQtySchema = z.object({
-  barcode: z.string().min(1),
+  barcode: z.string().trim().min(1).max(64),
   expectedQty: z.number().int().nonnegative(),
-  name: z.string().min(1).optional(),
-  sku: z.string().min(1).optional(),
+  name: z.string().trim().min(1).max(200).optional(),
+  sku: z.string().trim().min(1).max(64).optional(),
 });
 
 export function createSessionsRouter(db: AppDatabase, io?: SocketIOServer): Router {

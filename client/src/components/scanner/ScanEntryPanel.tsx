@@ -38,7 +38,7 @@ interface ScanEntryPanelProps {
   productName?: string | null;
   productLookup?: ProductLookup;
   costEnabled: boolean;
-  onSave: (details: ScanEntryDetails) => void;
+  onSave: (details: ScanEntryDetails) => void | Promise<void>;
   onCancel: () => void;
 }
 
@@ -65,14 +65,19 @@ export function ScanEntryPanel({
   const showCost = costEnabled || isNew;
   const [error, setError] = useState<string | null>(null);
   const quantityRef = useRef<HTMLInputElement>(null);
+  // A double tap on Guardar must not queue the same physical scan twice. The ref blocks the
+  // second tap even before React re-renders the disabled button.
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     quantityRef.current?.focus();
     quantityRef.current?.select();
   }, [barcode]);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (savingRef.current) return;
     const qty = Number(quantity);
     if (!Number.isInteger(qty) || qty < 1 || qty > 100000) {
       setError('La cantidad tiene que ser un número entero de 1 o más.');
@@ -91,13 +96,22 @@ export function ScanEntryPanel({
       }
       unitCostCents = parsed ?? undefined;
     }
-    onSave({
-      quantity: qty,
-      lot: trackLot && lot.trim() ? lot.trim() : undefined,
-      expiryDate: trackLot && expiry ? expiry : undefined,
-      unitCostCents,
-      newProductName: mayBeNew && newName.trim() ? newName.trim() : undefined,
-    });
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await onSave({
+        quantity: qty,
+        lot: trackLot && lot.trim() ? lot.trim() : undefined,
+        expiryDate: trackLot && expiry ? expiry : undefined,
+        unitCostCents,
+        newProductName: mayBeNew && newName.trim() ? newName.trim() : undefined,
+      });
+    } catch {
+      // Saving to the phone failed: let the counter try again.
+      savingRef.current = false;
+      setSaving(false);
+      setError('No se pudo guardar en el teléfono. Intenta de nuevo.');
+    }
   };
 
   return (
@@ -116,7 +130,7 @@ export function ScanEntryPanel({
           </p>
           <label>
             Nombre del producto{isNew ? '' : ' (opcional)'}
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <input value={newName} maxLength={200} onChange={(e) => setNewName(e.target.value)} />
           </label>
         </div>
       )}
@@ -158,6 +172,7 @@ export function ScanEntryPanel({
             Lote
             <input
               value={lot}
+              maxLength={64}
               autoCapitalize="characters"
               onChange={(e) => setLot(e.target.value)}
             />
@@ -174,7 +189,9 @@ export function ScanEntryPanel({
         </p>
       )}
       <div className="scan-entry-actions">
-        <button type="submit">Guardar</button>
+        <button type="submit" disabled={saving}>
+          {saving ? 'Guardando…' : 'Guardar'}
+        </button>
         <button type="button" className="button-secondary" onClick={onCancel}>
           Escanear de nuevo
         </button>
