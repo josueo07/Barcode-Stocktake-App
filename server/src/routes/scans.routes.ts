@@ -8,6 +8,7 @@ import {
   exportVarianceReport,
   exportVarianceReportXlsx,
   acceptLate,
+  rejectLate,
   getCounts,
   getLateScans,
   getVarianceReport,
@@ -62,6 +63,12 @@ export function createScansRouter(db: AppDatabase, io?: SocketIOServer): Router 
     supervisorOnly,
     validateBody(acceptLateSchema),
     acceptLate(db, io),
+  );
+  router.post(
+    '/:id/late-scans/reject',
+    supervisorOnly,
+    validateBody(acceptLateSchema),
+    rejectLate(db),
   );
   router.get('/:id/variance-report', supervisorOnly, getVarianceReport(db));
   router.get('/:id/variance-report/export', supervisorOnly, exportVarianceReport(db));

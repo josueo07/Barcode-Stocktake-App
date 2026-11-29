@@ -115,9 +115,11 @@ Correcciones que Codex hizo directo en el piloto, ahora en GitHub:
   se ligan al producto al importarlo, en cualquier forma de ceros al inicio, y salen en
   la misma fila que su cantidad esperada. Solo afecta al conteo actual.
 
-Sin arreglar (menores): no hay límite de intentos del PIN actual en «Cambiar PIN»;
-los escaneos tardíos se pueden aceptar pero no rechazar; la migración `0001` crea
-`user_id` sin `ON DELETE SET NULL`.
+Arreglado después (29 de noviembre): el supervisor puede **descartar** escaneos tardíos
+(se borran y el reporte no cambia) y «Cambiar PIN» se bloquea unos minutos tras 5 PIN
+actuales incorrectos. Sin arreglar a propósito: la migración `0001` crea `user_id` sin
+`ON DELETE SET NULL`; corregirlo exige reconstruir la tabla de escaneos en el piloto y la
+app no borra usuarios.
 
 Pendiente de decidir:
 - `react-router-dom` 6 tiene dos avisos moderados (redirección con `\` en

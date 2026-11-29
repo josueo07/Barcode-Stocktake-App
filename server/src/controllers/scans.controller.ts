@@ -18,6 +18,7 @@ import {
   listLateScans,
   recordScan,
   recordScanBatch,
+  rejectLateScans,
   type RecordScanResult,
 } from '../services/scan.service';
 import {
@@ -272,6 +273,20 @@ export function acceptLate(db: AppDatabase, io?: SocketIOServer): RequestHandler
         io?.to(`session:${id}`).emit(SOCKET_EVENTS.EXPECTED_QTY_UPDATED, { sessionId: id });
       }
       res.json({ accepted });
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+/** Supervisor decision: discard late scans that should not count. The report is unchanged. */
+export function rejectLate(db: AppDatabase): RequestHandler {
+  return (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      getSessionOrThrow(db, id);
+      const { scanIds } = req.body as { scanIds: number[] };
+      res.json({ rejected: rejectLateScans(db, id, scanIds) });
     } catch (err) {
       next(err);
     }

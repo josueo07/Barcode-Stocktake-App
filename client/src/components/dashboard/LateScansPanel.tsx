@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ScanEvent } from '@barcode-stocktake/shared';
-import { acceptLateScans, listLateScans } from '../../api/scans';
+import { acceptLateScans, listLateScans, rejectLateScans } from '../../api/scans';
 import { ErrorBanner } from '../common/ErrorBanner';
 
 interface LateScansPanelProps {
@@ -42,6 +42,18 @@ export function LateScansPanel({ sessionId, onAccepted }: LateScansPanelProps) {
     }
   };
 
+  const reject = async (ids: number[]) => {
+    setIsSaving(true);
+    try {
+      await rejectLateScans(sessionId, ids);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudieron descartar');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (scans.length === 0 && !error) return null;
 
   return (
@@ -49,7 +61,8 @@ export function LateScansPanel({ sessionId, onAccepted }: LateScansPanelProps) {
       <h2>Escaneos después del cierre ({scans.length})</h2>
       <p>
         Llegaron al servidor después de cerrar el conteo y no están en los totales. Acéptalos si se
-        hicieron antes del cierre (por ejemplo, un teléfono que estaba sin Wi‑Fi).
+        hicieron antes del cierre (por ejemplo, un teléfono que estaba sin Wi‑Fi). Descártalos si no
+        deben contar; se borran y no cambian el reporte.
       </p>
       {error && <ErrorBanner message={error} />}
       {scans.length > 0 && (
@@ -82,6 +95,14 @@ export function LateScansPanel({ sessionId, onAccepted }: LateScansPanelProps) {
                       onClick={() => accept([s.id])}
                     >
                       Aceptar
+                    </button>{' '}
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={isSaving}
+                      onClick={() => reject([s.id])}
+                    >
+                      Descartar
                     </button>
                   </td>
                 </tr>

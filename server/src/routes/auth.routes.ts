@@ -24,7 +24,11 @@ const loginSchema = z.object({
   pin: z.string().min(1).max(128),
 });
 
-export function createAuthRouter(db: AppDatabase, throttle = new LoginThrottle()): Router {
+export function createAuthRouter(
+  db: AppDatabase,
+  throttle = new LoginThrottle(),
+  pinChangeThrottle = new LoginThrottle(),
+): Router {
   const router = Router();
 
   router.post('/login', validateBody(loginSchema), (req, res, next) => {
@@ -75,11 +79,19 @@ export function createAuthRouter(db: AppDatabase, throttle = new LoginThrottle()
     ),
     (req, res, next) => {
       const { currentPin, newPin } = req.body as { currentPin: string; newPin: string };
+      // Same guard as login: an open session on a lost phone can't be used to guess the PIN.
+      const key = `pin:${req.user!.id}`;
+      if (pinChangeThrottle.isLocked(key)) {
+        next(new AppError('Demasiados intentos fallidos. Intenta de nuevo en unos minutos.', 429));
+        return;
+      }
       const row = db.select().from(users).where(eq(users.id, req.user!.id)).get()!;
       if (!verifyPin(currentPin, row.pinHash)) {
+        pinChangeThrottle.recordFailure(key);
         next(new AppError('El PIN actual no es correcto.', 400));
         return;
       }
+      pinChangeThrottle.recordSuccess(key);
       db.update(users)
         .set({ pinHash: hashPin(newPin) })
         .where(eq(users.id, row.id))
