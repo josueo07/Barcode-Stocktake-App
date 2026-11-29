@@ -11,6 +11,8 @@ import {
   deleteExpectedQuantity,
   deleteSession,
   getSession,
+  getSessionInsights,
+  getSessionsOverviewHandler,
   importSessionCsv,
   listExpectedQuantities,
   listSessions,
@@ -43,10 +45,13 @@ export function createSessionsRouter(db: AppDatabase, io?: SocketIOServer): Rout
   const router = Router();
 
   router.get('/', listSessions(db));
+  // Before '/:id' so "overview" isn't read as a session id.
+  router.get('/overview', supervisorOnly, getSessionsOverviewHandler(db));
   router.post('/', supervisorOnly, validateBody(createSessionSchema), createSession(db));
   router.get('/:id', getSession(db));
   router.patch('/:id', supervisorOnly, validateBody(updateSessionSchema), updateSession(db, io));
   router.delete('/:id', supervisorOnly, deleteSession(db));
+  router.get('/:id/summary', supervisorOnly, getSessionInsights(db));
 
   router.post('/:id/import-csv', supervisorOnly, upload.single('file'), importSessionCsv(db, io));
   router.get('/:id/expected-quantities', listExpectedQuantities(db));

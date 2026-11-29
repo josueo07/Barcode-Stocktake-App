@@ -1000,6 +1000,470 @@ tfoot th {
   margin: 16px 0;
 }
 
+/* ---------- Supervisor home and analysis ---------- */
+
+.home-header .large-title {
+  margin-bottom: 2px;
+}
+
+.home-sub {
+  margin: 0 0 14px;
+  color: var(--label-2);
+}
+
+.stat-button {
+  min-height: 0;
+  color: var(--label);
+  font-weight: 400;
+  box-shadow: none;
+  background-image: none;
+}
+
+.stat-button:active:not(:disabled) {
+  background: var(--fill);
+}
+
+.stat-button--active .stat-value {
+  color: var(--green);
+}
+
+.stat-button--draft .stat-value {
+  color: var(--orange);
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.quick-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 92px;
+  padding: 14px;
+  text-align: left;
+  color: var(--label);
+  font-weight: 400;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.quick-action .icon {
+  color: var(--tint);
+  margin-bottom: 6px;
+}
+
+.quick-action-title {
+  font-weight: 600;
+}
+
+.quick-action-sub {
+  font-size: 13px;
+  color: var(--label-2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-action--disabled {
+  opacity: 0.45;
+}
+
+.quick-action--disabled .icon {
+  color: var(--label-2);
+}
+
+.new-session-form {
+  margin-top: 12px;
+}
+
+.continue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.continue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--label);
+}
+
+.continue-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.continue-card-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.continue-card-line,
+.continue-card-pct,
+.continue-card-meta {
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+.continue-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.continue-card--scan {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+}
+
+.continue-card--scan .icon {
+  color: var(--tint);
+}
+
+.progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 0.4s ease;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: rgba(118, 118, 128, 0.12);
+  color: var(--label-2);
+  margin-bottom: 10px;
+}
+
+.search-field input,
+.search-field input:focus {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding-left: 0;
+}
+
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+
+.filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+button.chip {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--label);
+  background: var(--fill);
+  background-image: none;
+  box-shadow: none;
+}
+
+button.chip--selected {
+  color: #fff;
+  background: var(--label);
+}
+
+@media (prefers-color-scheme: dark) {
+  button.chip--selected {
+    color: #000;
+  }
+}
+
+.session-list .session-list-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+
+.session-list-meta {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.session-list-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.alert-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orange);
+  background: var(--orange-bg);
+}
+
+.insights {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.insights h2 {
+  margin: 0;
+}
+
+.insight-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.insight-progress-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.insight-big {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-progress-label {
+  color: var(--label-2);
+}
+
+.insight-progress-sub,
+.insight-pace {
+  margin: 0;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.insight-pace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.insight-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.insight-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+
+.insight-alert .icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.insight-alert a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.insight-alert--warning {
+  background: var(--orange-bg);
+  color: var(--label);
+}
+
+.insight-alert--warning .icon {
+  color: var(--orange);
+}
+
+.insight-alert--info {
+  background: var(--tint-bg);
+}
+
+.insight-alert--info .icon {
+  color: var(--tint);
+}
+
+.insight-alert--ok {
+  background: var(--green-bg);
+}
+
+.insight-alert--ok .icon {
+  color: var(--green);
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.breakdown .stat-value {
+  font-size: 24px;
+}
+
+.breakdown .stat-label {
+  text-align: center;
+}
+
+.breakdown--ok .stat-value {
+  color: var(--green);
+}
+
+.breakdown--short .stat-value {
+  color: var(--red);
+}
+
+.breakdown--over .stat-value {
+  color: var(--orange);
+}
+
+.breakdown--money .stat-value {
+  font-size: 18px;
+  line-height: 34px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.section-head a,
+.section-head-note {
+  font-size: 15px;
+}
+
+.section-head-note {
+  color: var(--label-2);
+}
+
+.insight-row,
+.counter-row {
+  gap: 12px;
+  padding: 10px 16px;
+}
+
+.insight-row-text,
+.counter-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.insight-row-name,
+.counter-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insight-row-sub,
+.counter-sub {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.insight-row-value,
+.counter-units {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-row-money,
+.counter-units span {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.counter-text .progress-bar {
+  height: 5px;
+  margin-top: 4px;
+}
+
+.counter-text .progress-bar-fill {
+  background: var(--tint);
+}
+
+.dashboard-import {
+  margin-top: 16px;
+}
+
+.dashboard-import > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--tint);
+  cursor: pointer;
+  list-style: none;
+}
+
+.dashboard-import > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-import[open] > summary {
+  margin-bottom: 8px;
+}
+
+.count-tools {
+  margin-bottom: 4px;
+}
+
 /* =====================================================================
  * Liquid Glass (estilo iOS 26): superficies de vidrio translúcido con
  * desenfoque, brillo especular en el borde y fondo de color suave detrás
@@ -1043,8 +1507,7 @@ body {
   background:
     radial-gradient(60vmax 60vmax at 0% 0%, rgba(0, 122, 255, 0.18), transparent 60%),
     radial-gradient(50vmax 50vmax at 100% 20%, rgba(175, 82, 222, 0.14), transparent 60%),
-    radial-gradient(60vmax 60vmax at 50% 100%, rgba(52, 199, 89, 0.12), transparent 60%),
-    var(--bg);
+    radial-gradient(60vmax 60vmax at 50% 100%, rgba(52, 199, 89, 0.12), transparent 60%), var(--bg);
   background-attachment: fixed;
 }
 
@@ -1064,6 +1527,7 @@ body {
 .card,
 .list-group,
 .stat,
+.quick-action,
 .csv-upload-form,
 .manual-entry-form,
 .scan-entry-panel,
@@ -1095,7 +1559,8 @@ body {
   border-radius: 22px;
 }
 
-.stat {
+.stat,
+.quick-action {
   border-radius: 20px;
 }
 
@@ -1248,4 +1713,20 @@ select {
   button:active:not(:disabled) {
     transform: none;
   }
+}
+
+.quick-action:active:not(:disabled) {
+  background: var(--fill);
+  transform: scale(0.97);
+}
+
+/* Name and date on the left, status on the right, on one line even on a narrow phone. */
+.session-list a {
+  flex-wrap: nowrap;
+}
+
+.session-list-badges {
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
 }
