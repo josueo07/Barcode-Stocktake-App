@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import type { StocktakeSession } from '@barcode-stocktake/shared';
 import { SOCKET_EVENTS } from '@barcode-stocktake/shared';
+import { rememberActiveSession } from '../lib/inventoryNavigation';
 import { getSession } from '../api/sessions';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { LoadingIndicator } from '../components/common/LoadingIndicator';
@@ -15,7 +16,7 @@ export function SessionLayout() {
   const sessionId = Number(id);
   const [session, setSession] = useState<StocktakeSession | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { isSupervisor } = useAuth();
+  const { user, isSupervisor } = useAuth();
   const socket = useSocket(Number.isNaN(sessionId) ? null : sessionId);
 
   const refreshSession = useCallback(async () => {
@@ -44,6 +45,12 @@ export function SessionLayout() {
     };
   }, [socket, refreshSession]);
 
+  useEffect(() => {
+    if (user && session?.id === sessionId && session.status === 'active') {
+      rememberActiveSession(user.id, sessionId);
+    }
+  }, [user, session, sessionId]);
+
   if (error) return <ErrorBanner message={error} />;
   if (!session) return <LoadingIndicator label="Cargando conteo…" />;
 
@@ -51,7 +58,7 @@ export function SessionLayout() {
     <SessionContext.Provider value={{ session, refreshSession, socket }}>
       <div className="page session-layout">
         <header className="session-header">
-          <Link to="/" className="back-link">
+          <Link to="/inventarios" className="back-link">
             ‹ Conteos
           </Link>
           <div className="session-title-row">

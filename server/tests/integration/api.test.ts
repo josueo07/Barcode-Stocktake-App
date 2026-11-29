@@ -10,6 +10,26 @@ describe('Stocktake API', () => {
     ctx = createTestApp();
   });
 
+  it('limits home suggestions and keeps the full catalog search available', async () => {
+    for (let i = 1; i <= 7; i++) {
+      await request(ctx.app)
+        .post('/api/products')
+        .set(ctx.auth)
+        .send({ name: `Gasa ${i}`, sku: `G-${i}`, barcode: `00000000000${i}` })
+        .expect(201);
+    }
+    const lookup = (search: string, extra = {}) =>
+      request(ctx.app)
+        .get('/api/products')
+        .set(ctx.auth)
+        .query({ search, ...extra })
+        .expect(200);
+    expect((await lookup('Gasa', { sugerencias: '1' })).body.products).toHaveLength(5);
+    expect((await lookup('Gasa')).body.products).toHaveLength(7);
+    expect((await lookup('0000000000007', { sugerencias: '1' })).body.products[0].sku).toBe('G-7');
+    expect((await lookup('G-6', { sugerencias: '1' })).body.products[0].name).toBe('Gasa 6');
+  });
+
   it('creates a session', async () => {
     const res = await request(ctx.app)
       .post('/api/sessions')
@@ -423,28 +443,50 @@ describe('Stocktake API', () => {
       expect(getRes.status).toBe(404);
     });
 
-    it.each(['active', 'completed'])('deletes a confirmed %s session and its data', async (status) => {
-      const { body } = await request(ctx.app).post('/api/sessions').set(ctx.auth).send({ name: 'Conteo temporal' });
-      const path = `/api/sessions/${body.session.id}`;
-      const barcode = '4000000000001';
-      await request(ctx.app).post(path + '/expected-quantities').set(ctx.auth)
-        .send({ barcode, expectedQty: 10, sku: 'DELETE-TEST', name: 'Producto del catálogo' })
-        .expect(201);
-      await request(ctx.app).patch(path).set(ctx.auth).send({ status: 'active' }).expect(200);
-      await request(ctx.app).post(path + '/scans').set(ctx.counter.header)
-        .send({ clientScanId: uuidv4(), barcode, scannedAt: new Date().toISOString() })
-        .expect(201);
-      if (status === 'completed') {
-        await request(ctx.app).patch(path).set(ctx.auth).send({ status }).expect(200);
-      }
+    it.each(['active', 'completed'])(
+      'deletes a confirmed %s session and its data',
+      async (status) => {
+        const { body } = await request(ctx.app)
+          .post('/api/sessions')
+          .set(ctx.auth)
+          .send({ name: 'Conteo temporal' });
+        const path = `/api/sessions/${body.session.id}`;
+        const barcode = '4000000000001';
+        await request(ctx.app)
+          .post(path + '/expected-quantities')
+          .set(ctx.auth)
+          .send({ barcode, expectedQty: 10, sku: 'DELETE-TEST', name: 'Producto del catálogo' })
+          .expect(201);
+        await request(ctx.app).patch(path).set(ctx.auth).send({ status: 'active' }).expect(200);
+        await request(ctx.app)
+          .post(path + '/scans')
+          .set(ctx.counter.header)
+          .send({ clientScanId: uuidv4(), barcode, scannedAt: new Date().toISOString() })
+          .expect(201);
+        if (status === 'completed') {
+          await request(ctx.app).patch(path).set(ctx.auth).send({ status }).expect(200);
+        }
 
-      await request(ctx.app).delete(path).set(ctx.auth).expect(409);
-      await request(ctx.app).delete(path + '?confirm=true').set(ctx.counter.header).expect(403);
-      await request(ctx.app).delete(path + '?confirm=true').set(ctx.auth).expect(204);
-      await request(ctx.app).get(path).set(ctx.auth).expect(404);
-      await request(ctx.app).get(path + '/variance-report').set(ctx.auth).expect(404);
-      await request(ctx.app).get('/api/products/' + barcode).set(ctx.auth).expect(200);
-    });
+        await request(ctx.app).delete(path).set(ctx.auth).expect(409);
+        await request(ctx.app)
+          .delete(path + '?confirm=true')
+          .set(ctx.counter.header)
+          .expect(403);
+        await request(ctx.app)
+          .delete(path + '?confirm=true')
+          .set(ctx.auth)
+          .expect(204);
+        await request(ctx.app).get(path).set(ctx.auth).expect(404);
+        await request(ctx.app)
+          .get(path + '/variance-report')
+          .set(ctx.auth)
+          .expect(404);
+        await request(ctx.app)
+          .get('/api/products/' + barcode)
+          .set(ctx.auth)
+          .expect(200);
+      },
+    );
 
     it('returns 404 when deleting a session that does not exist', async () => {
       const res = await request(ctx.app).delete('/api/sessions/999999').set(ctx.auth);

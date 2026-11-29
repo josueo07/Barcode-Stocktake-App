@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveCount, SessionStatus, SessionSummary } from '@barcode-stocktake/shared';
 import { SOCKET_EVENTS } from '@barcode-stocktake/shared';
@@ -60,7 +60,15 @@ export function SessionDashboardPage() {
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [query, setQuery] = useState('');
-  const [countFilter, setCountFilter] = useState<CountFilter>('all');
+  const [params] = useSearchParams();
+  const task = params.get('tarea');
+  const [countFilter, setCountFilter] = useState<CountFilter>(
+    task === 'verificar' ? 'diff' : 'all',
+  );
+  const taskTarget = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    taskTarget.current?.scrollIntoView?.({ block: 'start' });
+  }, [task]);
   const summaryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { isSupervisor } = useAuth();
 
@@ -183,7 +191,13 @@ export function SessionDashboardPage() {
   };
 
   const importForm = isSupervisor && session.status !== 'completed' && (
-    <details className="dashboard-import" open={!hasExpected}>
+    <details
+      ref={(el) => {
+        if (task === 'importar') taskTarget.current = el;
+      }}
+      className="dashboard-import"
+      open={task === 'importar' || !hasExpected}
+    >
       <summary>
         <Icon name="upload" size={18} />
         {hasExpected ? 'Cantidades esperadas (archivo cargado)' : 'Subir archivo del cliente'}
@@ -238,10 +252,19 @@ export function SessionDashboardPage() {
       )}
 
       {isSupervisor && session.status === 'completed' && (
-        <LateScansPanel sessionId={session.id} onAccepted={refreshAll} />
+        <LateScansPanel
+          focusOnLoad={task === 'tardios'}
+          sessionId={session.id}
+          onAccepted={refreshAll}
+        />
       )}
 
-      <section className="dashboard-counts">
+      <section
+        className="dashboard-counts"
+        ref={(el) => {
+          if (task === 'verificar') taskTarget.current = el;
+        }}
+      >
         <h2>Conteo en vivo</h2>
         {counts.length > 0 && (
           <div className="count-tools">

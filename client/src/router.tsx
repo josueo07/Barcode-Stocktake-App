@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { LoadingIndicator } from './components/common/LoadingIndicator';
 import { AppShell } from './AppShell';
 import { SessionLayout } from './context/SessionLayout';
+import { HomePage } from './pages/HomePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SessionDashboardPage } from './pages/SessionDashboardPage';
 import { SessionListPage } from './pages/SessionListPage';
@@ -17,7 +18,8 @@ export const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
-      { path: '/', element: <SessionListPage /> },
+      { path: '/', element: <HomePage /> },
+      { path: '/inventarios', element: <SessionListPage /> },
       { path: '/perfil', element: <ProfilePage /> },
       { path: '/users', element: <UsersPage /> },
       {

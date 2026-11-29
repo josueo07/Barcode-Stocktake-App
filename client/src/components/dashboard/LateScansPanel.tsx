@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ScanEvent } from '@barcode-stocktake/shared';
 import { acceptLateScans, listLateScans, rejectLateScans } from '../../api/scans';
 import { ErrorBanner } from '../common/ErrorBanner';
 
 interface LateScansPanelProps {
+  focusOnLoad?: boolean;
   sessionId: number;
   onAccepted: () => void;
 }
@@ -12,10 +13,16 @@ interface LateScansPanelProps {
  * Scans that reached the server after the count was closed (usually a phone that was offline).
  * They are not in the totals until the supervisor accepts them.
  */
-export function LateScansPanel({ sessionId, onAccepted }: LateScansPanelProps) {
+export function LateScansPanel({ sessionId, onAccepted, focusOnLoad }: LateScansPanelProps) {
   const [scans, setScans] = useState<ScanEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const region = useRef<HTMLElement>(null);
+  const hasScans = scans.length > 0;
+  useEffect(() => {
+    if (focusOnLoad && hasScans) region.current?.scrollIntoView?.({ block: 'start' });
+  }, [focusOnLoad, hasScans]);
 
   const refresh = useCallback(async () => {
     try {
@@ -57,7 +64,7 @@ export function LateScansPanel({ sessionId, onAccepted }: LateScansPanelProps) {
   if (scans.length === 0 && !error) return null;
 
   return (
-    <section className="late-scans" id="escaneos-tardios">
+    <section ref={region} className="late-scans" id="escaneos-tardios">
       <h2>Escaneos después del cierre ({scans.length})</h2>
       <p>
         Llegaron al servidor después de cerrar el conteo y no están en los totales. Acéptalos si se

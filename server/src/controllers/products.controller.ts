@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { eq, like } from 'drizzle-orm';
+import { eq, like, or } from 'drizzle-orm';
 import type { AppDatabase } from '../db/client';
 import { products, scanEvents, sessionExpectedQuantities } from '../db/schema';
 import { findProductByBarcode } from '../services/scan.service';
@@ -16,13 +16,23 @@ function getProductOrThrow(db: AppDatabase, id: number) {
 export function listProducts(db: AppDatabase): RequestHandler {
   return (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-    const rows = search
-      ? db
-          .select()
-          .from(products)
-          .where(like(products.name, `%${search}%`))
-          .all()
-      : db.select().from(products).all();
+    const query = db.select().from(products);
+    if (req.query.sugerencias === '1') {
+      if (search.length < 2) {
+        res.json({ products: [] });
+        return;
+      }
+      const exact = findProductByBarcode(db, search);
+      const matches = query
+        .where(or(like(products.name, `%${search}%`), eq(products.sku, search)))
+        .orderBy(products.name, products.id)
+        .limit(5)
+        .all();
+      const results = exact ? [exact, ...matches.filter((row) => row.id !== exact.id)] : matches;
+      res.json({ products: results.slice(0, 5) });
+      return;
+    }
+    const rows = search ? query.where(like(products.name, `%${search}%`)).all() : query.all();
     res.json({ products: rows });
   };
 }
