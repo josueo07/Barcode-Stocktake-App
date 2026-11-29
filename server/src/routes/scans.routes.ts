@@ -36,15 +36,23 @@ const acceptLateSchema = z.object({
   scanIds: z.array(z.number().int().positive()).min(1).max(1000),
 });
 
+/**
+ * Each scan in a batch is validated on its own (in the controller), so one bad scan is
+ * reported as an error for that scan instead of rejecting — and blocking — the whole batch.
+ */
 const batchScanSchema = z.object({
-  scans: z.array(scanSubmissionSchema).min(1),
+  scans: z.array(z.unknown()).min(1),
 });
 
 export function createScansRouter(db: AppDatabase, io?: SocketIOServer): Router {
   const router = Router();
 
   router.post('/:id/scans', validateBody(scanSubmissionSchema), submitScan(db, io));
-  router.post('/:id/scans/batch', validateBody(batchScanSchema), submitScanBatch(db, io));
+  router.post(
+    '/:id/scans/batch',
+    validateBody(batchScanSchema),
+    submitScanBatch(db, io, scanSubmissionSchema),
+  );
   router.get('/:id/scans', listScans(db));
   router.get('/:id/counts', getCounts(db));
   router.delete('/:id/scans/:scanId', supervisorOnly, voidScan(db, io));
