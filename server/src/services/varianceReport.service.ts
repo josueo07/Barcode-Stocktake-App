@@ -5,12 +5,14 @@ import type { AppDatabase } from '../db/client';
 import {
   products,
   scanEvents,
+  sessionAreas,
   stocktakeSessions,
   users,
   varianceReportSnapshots,
 } from '../db/schema';
 import { env } from '../config/env';
 import { getLiveCounts } from './scan.service';
+import { countedScanFilter } from './area.service';
 
 /** "2026-11-22 10:43" in the store's time zone, so the Excel file matches the wall clock. */
 function localDateTime(iso: string): string {
@@ -42,7 +44,7 @@ function scanCostTotals(db: AppDatabase, sessionId: number) {
       uncostedQty: sql<number>`coalesce(sum(case when ${scanEvents.unitCostCents} is null then ${scanEvents.quantity} end), 0)`,
     })
     .from(scanEvents)
-    .where(and(eq(scanEvents.sessionId, sessionId), eq(scanEvents.late, false)))
+    .where(and(eq(scanEvents.sessionId, sessionId), countedScanFilter()))
     .groupBy(scanEvents.productId, scanEvents.barcode)
     .all();
   const totals = new Map<string, { typedValue: number | null; uncostedQty: number }>();
@@ -240,13 +242,33 @@ export function listScanDetail(db: AppDatabase, sessionId: number) {
       person: users.displayName,
       deviceLabel: scanEvents.deviceLabel,
       late: scanEvents.late,
+      excluded: scanEvents.excluded,
+      reviewReason: scanEvents.reviewReason,
+      areaName: sessionAreas.name,
+      areaRound: scanEvents.areaRound,
     })
     .from(scanEvents)
     .leftJoin(products, eq(scanEvents.productId, products.id))
+    .leftJoin(sessionAreas, eq(scanEvents.areaId, sessionAreas.id))
     .leftJoin(users, eq(scanEvents.userId, users.id))
     .where(eq(scanEvents.sessionId, sessionId))
     .orderBy(scanEvents.scannedAt)
     .all();
+}
+
+/** How a scan figures in the verified total, in words for the Excel detail sheet. */
+function scanState(scan: {
+  late: boolean;
+  excluded: boolean;
+  reviewReason: string | null;
+}): string {
+  if (scan.late) return 'Tardío (no contado)';
+  if (scan.excluded) {
+    return scan.reviewReason === 'old_round' || scan.reviewReason === null
+      ? 'Sustituido por reconteo (no contado)'
+      : 'Excluido por el líder (no contado)';
+  }
+  return 'Contado';
 }
 
 export async function toXlsx(
@@ -311,8 +333,10 @@ export async function toXlsx(
     { header: 'Expiración', key: 'expiryDate', width: 12 },
     ...(report.costEnabled ? [{ header: 'Costo unitario', key: 'unitCost', width: 14 }] : []),
     { header: 'Persona', key: 'person', width: 18 },
+    { header: 'Área', key: 'area', width: 18 },
+    { header: 'Ronda', key: 'round', width: 8 },
     { header: 'Equipo', key: 'deviceLabel', width: 14 },
-    { header: 'Estado', key: 'state', width: 22 },
+    { header: 'Estado', key: 'state', width: 30 },
   ];
   for (const scan of listScanDetail(db, report.sessionId)) {
     detail.addRow({
@@ -325,8 +349,10 @@ export async function toXlsx(
       expiryDate: scan.expiryDate ?? '',
       unitCost: centsToAmount(scan.unitCostCents),
       person: safeCell(scan.person ?? ''),
+      area: safeCell(scan.areaName ?? ''),
+      round: scan.areaRound,
       deviceLabel: safeCell(scan.deviceLabel ?? ''),
-      state: scan.late ? 'Tardío (no contado)' : 'Contado',
+      state: scanState(scan),
     });
   }
 

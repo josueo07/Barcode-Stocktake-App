@@ -1,3 +1,5 @@
+import type { AreasOverview } from './area.js';
+
 /** Quick numbers for each count on the supervisor's home screen. */
 export interface SessionOverview {
   sessionId: number;
@@ -73,6 +75,8 @@ export interface SessionSummary {
   };
   counters: CounterActivity[];
   lateScansPending: number;
+  /** Delegation by areas: how many are pending, in progress, done, recounting, to review. */
+  areas: AreasOverview;
   /** Counted products whose quantity differs most from the file (up to 5). */
   topDiscrepancies: InsightProduct[];
   /** Products from the file still at 0, largest first (up to 5). */

@@ -50,3 +50,18 @@ export type {
   InsightProduct,
   SessionSummary,
 } from './types/insights.js';
+
+export type {
+  AreaStatus,
+  ScanReviewReason,
+  SessionArea,
+  AreaProgress,
+  SessionAreaWithProgress,
+  AreaEventType,
+  AreaEvent,
+  ScanForReview,
+  AreasOverview,
+  CreateAreaInput,
+  UpdateAreaInput,
+  RecountAreaInput,
+} from './types/area.js';

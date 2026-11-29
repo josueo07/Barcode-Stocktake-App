@@ -6,6 +6,8 @@ export const SOCKET_EVENTS = {
   STATUS_CHANGED: 'session:status-changed',
   DELETED: 'session:deleted',
   EXPECTED_QTY_UPDATED: 'session:expected-qty-updated',
+  /** Areas changed (created, assigned, done, recount…). Listeners refetch the areas. */
+  AREAS_UPDATED: 'session:areas-updated',
 } as const;
 
 export interface CountUpdatePayload {

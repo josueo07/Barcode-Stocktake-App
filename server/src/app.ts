@@ -6,6 +6,7 @@ import { env } from './config/env';
 import { requireAuth } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
 import { requestLogger } from './middleware/requestLogger';
+import { createAreasRouter } from './routes/areas.routes';
 import { createAuthRouter } from './routes/auth.routes';
 import { createHealthRouter } from './routes/health.routes';
 import { createProductsRouter } from './routes/products.routes';
@@ -37,6 +38,7 @@ export function createApp({ db, io }: AppDependencies) {
   app.use('/api/products', authenticated, createProductsRouter(db));
   app.use('/api/sessions', authenticated, createSessionsRouter(db, io));
   app.use('/api/sessions', authenticated, createScansRouter(db, io));
+  app.use('/api/sessions', authenticated, createAreasRouter(db, io));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { message: 'Not found' } });

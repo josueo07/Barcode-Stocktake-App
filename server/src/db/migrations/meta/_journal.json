@@ -36,6 +36,13 @@
       "when": 1795358693933,
       "tag": "0004_expected_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795986166697,
+      "tag": "0005_areas",
+      "breakpoints": true
     }
   ]
 }

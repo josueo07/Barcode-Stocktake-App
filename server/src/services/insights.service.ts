@@ -9,6 +9,7 @@ import type {
 import type { AppDatabase } from '../db/client';
 import { scanEvents, sessionExpectedQuantities, stocktakeSessions, users } from '../db/schema';
 import { getLiveCounts } from './scan.service';
+import { areasOverview, countedScanFilter } from './area.service';
 import { reportForSession } from './varianceReport.service';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -29,7 +30,7 @@ export function getSessionsOverview(db: AppDatabase): SessionOverview[] {
       lastScanAt: sql<string | null>`max(${scanEvents.scannedAt})`,
     })
     .from(scanEvents)
-    .where(eq(scanEvents.late, false))
+    .where(countedScanFilter())
     .groupBy(scanEvents.sessionId)
     .all();
 
@@ -61,7 +62,7 @@ export function getSessionsOverview(db: AppDatabase): SessionOverview[] {
       and(
         eq(scanEvents.sessionId, sessionExpectedQuantities.sessionId),
         eq(scanEvents.productId, sessionExpectedQuantities.productId),
-        eq(scanEvents.late, false),
+        countedScanFilter(),
       ),
     )
     .where(gt(sessionExpectedQuantities.expectedQty, 0))
@@ -100,7 +101,7 @@ function counterActivity(db: AppDatabase, sessionId: number, since: string): Cou
     })
     .from(scanEvents)
     .leftJoin(users, eq(scanEvents.userId, users.id))
-    .where(and(eq(scanEvents.sessionId, sessionId), eq(scanEvents.late, false)))
+    .where(and(eq(scanEvents.sessionId, sessionId), countedScanFilter()))
     .groupBy(scanEvents.userId)
     .all();
 
@@ -190,7 +191,7 @@ export function getSessionSummary(
     .where(
       and(
         eq(scanEvents.sessionId, session.id),
-        eq(scanEvents.late, false),
+        countedScanFilter(),
         gte(scanEvents.scannedAt, since),
       ),
     )
@@ -228,6 +229,7 @@ export function getSessionSummary(
     },
     counters,
     lateScansPending: late?.n ?? 0,
+    areas: areasOverview(db, session.id),
     topDiscrepancies: discrepancies
       .sort(byMoneyThenUnits)
       .slice(0, LIST_LIMIT)

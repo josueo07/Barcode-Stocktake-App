@@ -12,6 +12,15 @@ export interface ScanEvent {
   lot: string | null;
   expiryDate: string | null;
   unitCostCents: number | null;
+  /** Area the scan was made in (null for counts without areas and older scans). */
+  areaId: number | null;
+  /** Round of the area when it was scanned (a recount starts a new round). */
+  areaRound: number | null;
+  /** Kept but not counted: replaced by a recount of its area, or excluded by the leader. */
+  excluded: boolean;
+  /** Why the leader should look at it; null when nothing is needed. */
+  reviewReason: 'reassigned' | 'after_done' | 'old_round' | 'no_area' | null;
+  reviewedAt: string | null;
   scannedAt: string;
   syncedAt: string;
   createdAt: string;
@@ -33,6 +42,10 @@ export interface ScanSubmission {
    * creates the product with it; ignored when the barcode is already known.
    */
   newProductName?: string;
+  /** Area chosen on the phone when the scan was made. */
+  areaId?: number;
+  /** Round of that area the phone knew about; a scan from a replaced round is kept, not counted. */
+  areaRound?: number;
 }
 
 export interface BatchScanRequest {
