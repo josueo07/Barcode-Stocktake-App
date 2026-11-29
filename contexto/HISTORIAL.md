@@ -3,6 +3,7 @@
 Este archivo se llena solo (GitHub Actions) cada vez que algo entra a `master`. No lo edites a mano.
 
 <!-- nuevos-cambios -->
+- 2026-11-29 — Terminar lo que Codex dejó a medias: portada Inicio JR 2.0, guía del piloto y arreglos menores (PR #16)
 - 2026-11-29 — Piloto: subir a GitHub las correcciones hechas en el servidor (PR #15)
 - 2026-11-29 — Panel del líder: inicio con avance, accesos rápidos y análisis de cada conteo (PR #14)
 - 2026-11-29 — Revisión: arreglar errores graves y medianos (login en logs, cola trabada, doble guardado, CSV, reportes) (PR #13)
