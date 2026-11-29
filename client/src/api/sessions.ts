@@ -6,7 +6,13 @@ import type {
   StocktakeSession,
   UpdateSessionInput,
 } from '@barcode-stocktake/shared';
-import { cacheSessionList, cacheSessions, forgetSession, getCachedSession, getCachedSessions } from '../db/offlineQueue';
+import {
+  cacheSessionList,
+  cacheSessions,
+  forgetSession,
+  getCachedSession,
+  getCachedSessions,
+} from '../db/offlineQueue';
 import { ApiError, httpClient } from './httpClient';
 
 /** True when the request never got an answer (no Wi-Fi, server unreachable). */

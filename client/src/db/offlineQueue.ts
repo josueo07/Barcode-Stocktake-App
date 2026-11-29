@@ -107,8 +107,9 @@ export async function forgetSession(id: number): Promise<void> {
 export async function cacheSessionList(sessions: StocktakeSession[]): Promise<void> {
   await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.scans, async () => {
     const ids = new Set(sessions.map((session) => session.id));
-    const expired = (await offlineDb.sessions.toCollection().primaryKeys())
-      .filter((id) => !ids.has(id));
+    const expired = (await offlineDb.sessions.toCollection().primaryKeys()).filter(
+      (id) => !ids.has(id),
+    );
     await Promise.all(expired.map(forgetSession));
     await cacheSessions(sessions);
   });

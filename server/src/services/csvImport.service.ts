@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import type { CsvImportSummary } from '@barcode-stocktake/shared';
 import type { AppDatabase } from '../db/client';
 import { products, sessionExpectedQuantities } from '../db/schema';
-import { barcodeKey } from './scan.service';
+import { barcodeKey, linkUnknownScans } from './scan.service';
 
 type Field = 'barcode' | 'name' | 'qty' | 'cost' | 'sku' | 'category';
 
@@ -479,6 +479,9 @@ function importRows(
         .run();
       summary.expectedQuantitiesWritten += 1;
     }
+
+    // Codes scanned before the file was uploaded now match their imported product.
+    linkUnknownScans(db, sessionId);
 
     return summary;
   });

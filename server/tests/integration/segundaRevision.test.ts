@@ -199,4 +199,20 @@ describe('Second review fixes', () => {
       scans.body.scans.find((s: { barcode: string }) => s.barcode === '777').productId,
     ).toBeNull();
   });
+
+  it('puts codes scanned before the file was imported on the same row as their expected quantity', async () => {
+    const id = await newSession('Escanear antes del archivo');
+    activateSession(ctx.db, id);
+    await request(ctx.app)
+      .post(`/api/sessions/${id}/scans`)
+      .set(ctx.counter.header)
+      .send(scan('0801108110031', { quantity: 2 }));
+
+    importCsv(ctx.db, id, Buffer.from('UPC,Nombre,Cantidad\n801108110031,Vendas,5\n'));
+
+    const report = await request(ctx.app).get(`/api/sessions/${id}/variance-report`).set(ctx.auth);
+    expect(report.body.report.rows).toEqual([
+      expect.objectContaining({ name: 'Vendas', expectedQty: 5, countedQty: 2, variance: -3 }),
+    ]);
+  });
 });

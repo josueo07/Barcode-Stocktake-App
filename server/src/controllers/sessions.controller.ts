@@ -7,7 +7,7 @@ import { products, sessionExpectedQuantities, stocktakeSessions } from '../db/sc
 import { AppError } from '../middleware/errorHandler';
 import { importInventoryFile } from '../services/csvImport.service';
 import { persistVarianceReportSnapshot } from '../services/varianceReport.service';
-import { findProductByBarcode } from '../services/scan.service';
+import { findProductByBarcode, linkUnknownScans } from '../services/scan.service';
 import { getSessionsOverview, getSessionSummary } from '../services/insights.service';
 
 /** The only status changes allowed: a count starts once and closes once, never reopens. */
@@ -256,6 +256,7 @@ export function addManualExpectedQuantity(db: AppDatabase, io?: SocketIOServer):
           return;
         }
         product = db.insert(products).values({ sku, barcode, name }).returning().get();
+        linkUnknownScans(db, id);
       }
 
       db.insert(sessionExpectedQuantities)

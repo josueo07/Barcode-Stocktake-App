@@ -105,7 +105,8 @@ describe('offline queue per person and session cache', () => {
     expect(await getCachedSession(5)).toBeUndefined();
     expect(await getCachedSession(6)).toBeDefined();
     expect(await getPendingScans(5, 7)).toHaveLength(0);
-    expect(await getRecentScans(5)).toEqual([expect.objectContaining({ status: 'failed', clientScanId: 'held' })]);
-
+    expect(await getRecentScans(5)).toEqual([
+      expect.objectContaining({ status: 'failed', clientScanId: 'held' }),
+    ]);
   });
 });

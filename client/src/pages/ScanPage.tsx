@@ -50,7 +50,11 @@ export function ScanPage() {
   }, [socket, refreshRecent]);
 
   // The scan waits here until the counter confirms quantity (and optional details).
-  const [pending, setPending] = useState<{ barcode: string; scannedAt: string; clientScanId: string } | null>(null);
+  const [pending, setPending] = useState<{
+    barcode: string;
+    scannedAt: string;
+    clientScanId: string;
+  } | null>(null);
   const saveInProgress = useRef(false);
   const [typedBarcode, setTypedBarcode] = useState('');
   const [lookup, setLookup] = useState<{ status: ProductLookup; name: string | null }>({
@@ -102,7 +106,7 @@ export function ScanPage() {
           },
           user?.id,
         );
-        setPending((current) => current?.clientScanId === pending.clientScanId ? null : current);
+        setPending((current) => (current?.clientScanId === pending.clientScanId ? null : current));
       } finally {
         saveInProgress.current = false;
       }
