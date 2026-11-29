@@ -214,7 +214,7 @@ export function ScanPage() {
       {areaId !== null && (
         <div className="scan-area-banner">
           <span>
-            Área: <strong>{area?.name ?? `#${areaId}`}</strong>
+            Área: <strong>{area?.name ?? (myAreas ? 'ya no asignada' : `#${areaId}`)}</strong>
             {area && ` · ${areaStatusLabel(area)}`}
           </span>
           <Link to="../areas">Cambiar</Link>

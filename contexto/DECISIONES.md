@@ -2,6 +2,17 @@
 
 Cada entrada: fecha, decisión y por qué. La más nueva arriba.
 
+- **2026-11-29 — Áreas: ninguna lectura se pierde; el líder decide.** Una lectura que
+  llega tarde a su área (reasignada mientras el teléfono estaba sin conexión, área ya
+  terminada, sin área) se guarda con su autor y área y **cuenta**, marcada para que el
+  líder la mantenga o la excluya. El servidor solo rechaza a quien nunca fue responsable
+  del área. Así nada se pierde por estar sin Wi-Fi y el líder resuelve los duplicados
+  físicos (dos personas contando el mismo estante).
+- **2026-11-29 — Reconteo = ronda nueva que sustituye.** Pedir reconteo excluye del total
+  las lecturas anteriores del área (quedan guardadas para el historial) y lo que se
+  cuente después las sustituye. Las lecturas de la ronda vieja que lleguen después se
+  guardan excluidas. Así el reporte cuenta cada área una sola vez.
+
 - **2026-11-29 — Inicio JR 2.0 por rol.** La portada sigue las referencias aprobadas
   con superficies sólidas, dos indicadores y alertas accionables. Si una tarea solo
   admite una auditoría, abre el destino directamente. Si hay varias, la persona elige.

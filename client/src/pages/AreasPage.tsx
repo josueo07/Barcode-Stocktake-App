@@ -440,7 +440,7 @@ function LeaderAreaCard({
           }
         />
       </label>
-      {area.round > 1 && area.recountNote && (
+      {area.round > 1 && area.recountNote && area.status !== 'done' && (
         <p className="area-note">Reconteo: «{area.recountNote}»</p>
       )}
       <p className="area-sub">
@@ -573,7 +573,7 @@ function ReviewList({
   return (
     <section className="card area-review" aria-label="Lecturas por revisar">
       <h2>Lecturas por revisar ({scans.length})</h2>
-      <p className="form-note">
+      <p className="area-sub">
         Ninguna lectura se pierde. Decide si cuenta en el total; siempre queda guardada con su autor
         y su área.
       </p>
