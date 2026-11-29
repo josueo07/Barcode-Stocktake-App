@@ -4,6 +4,7 @@ export const SOCKET_EVENTS = {
   LEAVE_SESSION: 'leave-session',
   COUNT_UPDATE: 'session:count-update',
   STATUS_CHANGED: 'session:status-changed',
+  DELETED: 'session:deleted',
   EXPECTED_QTY_UPDATED: 'session:expected-qty-updated',
 } as const;
 

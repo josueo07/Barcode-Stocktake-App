@@ -7,7 +7,7 @@ import { products, sessionExpectedQuantities, stocktakeSessions } from '../db/sc
 import { AppError } from '../middleware/errorHandler';
 import { importInventoryFile } from '../services/csvImport.service';
 import { persistVarianceReportSnapshot } from '../services/varianceReport.service';
-import { findProductByBarcode } from '../services/scan.service';
+import { findProductByBarcode, linkUnknownScans } from '../services/scan.service';
 import { getSessionsOverview, getSessionSummary } from '../services/insights.service';
 
 /** The only status changes allowed: a count starts once and closes once, never reopens. */
@@ -147,7 +147,7 @@ export function updateSession(db: AppDatabase, io?: SocketIOServer): RequestHand
   };
 }
 
-export function deleteSession(db: AppDatabase): RequestHandler {
+export function deleteSession(db: AppDatabase, io?: SocketIOServer): RequestHandler {
   return (req, res, next) => {
     try {
       const id = Number(req.params.id);
@@ -159,6 +159,7 @@ export function deleteSession(db: AppDatabase): RequestHandler {
       }
 
       db.delete(stocktakeSessions).where(eq(stocktakeSessions.id, id)).run();
+      io?.to(`session:${id}`).emit(SOCKET_EVENTS.DELETED);
       res.status(204).send();
     } catch (err) {
       next(err);
@@ -255,6 +256,7 @@ export function addManualExpectedQuantity(db: AppDatabase, io?: SocketIOServer):
           return;
         }
         product = db.insert(products).values({ sku, barcode, name }).returning().get();
+        linkUnknownScans(db, id);
       }
 
       db.insert(sessionExpectedQuantities)

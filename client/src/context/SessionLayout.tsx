@@ -35,8 +35,12 @@ export function SessionLayout() {
   useEffect(() => {
     if (!socket) return undefined;
     socket.on(SOCKET_EVENTS.STATUS_CHANGED, refreshSession);
+    socket.on(SOCKET_EVENTS.DELETED, refreshSession);
+    socket.on('connect', refreshSession);
     return () => {
       socket.off(SOCKET_EVENTS.STATUS_CHANGED, refreshSession);
+      socket.off(SOCKET_EVENTS.DELETED, refreshSession);
+      socket.off('connect', refreshSession);
     };
   }, [socket, refreshSession]);
 

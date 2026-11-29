@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { CountUpdatePayload } from '@barcode-stocktake/shared';
 import { SOCKET_EVENTS } from '@barcode-stocktake/shared';
@@ -50,7 +50,12 @@ export function ScanPage() {
   }, [socket, refreshRecent]);
 
   // The scan waits here until the counter confirms quantity (and optional details).
-  const [pending, setPending] = useState<{ barcode: string; scannedAt: string } | null>(null);
+  const [pending, setPending] = useState<{
+    barcode: string;
+    scannedAt: string;
+    clientScanId: string;
+  } | null>(null);
+  const saveInProgress = useRef(false);
   const [typedBarcode, setTypedBarcode] = useState('');
   const [lookup, setLookup] = useState<{ status: ProductLookup; name: string | null }>({
     status: 'loading',
@@ -79,30 +84,34 @@ export function ScanPage() {
 
   const handleDecode = useCallback((barcode: string) => {
     // Ignore further decodes while a scan is waiting for confirmation.
-    setPending((current) => current ?? { barcode, scannedAt: new Date().toISOString() });
+    const scan = { barcode, scannedAt: new Date().toISOString(), clientScanId: uuidv4() };
+    setPending((current) => current ?? scan);
   }, []);
 
   const handleSave = useCallback(
     async (details: ScanEntryDetails) => {
-      if (!pending) return;
-      await enqueueScan(
-        session.id,
-        {
-          clientScanId: uuidv4(),
-          barcode: pending.barcode,
-          scannedAt: pending.scannedAt,
-          deviceLabel: getDeviceLabel(),
-          quantity: details.quantity,
-          lot: details.lot,
-          expiryDate: details.expiryDate,
-          unitCostCents: details.unitCostCents,
-          newProductName: details.newProductName,
-        },
-        user?.id,
-      );
-      setPending(null);
-      await refreshRecent();
-      syncState.flushNow();
+      if (!pending || saveInProgress.current) return;
+      saveInProgress.current = true;
+      try {
+        await enqueueScan(
+          session.id,
+          {
+            ...pending,
+            deviceLabel: getDeviceLabel(),
+            quantity: details.quantity,
+            lot: details.lot,
+            expiryDate: details.expiryDate,
+            unitCostCents: details.unitCostCents,
+            newProductName: details.newProductName,
+          },
+          user?.id,
+        );
+        setPending((current) => (current?.clientScanId === pending.clientScanId ? null : current));
+      } finally {
+        saveInProgress.current = false;
+      }
+      void refreshRecent().catch(() => undefined);
+      void syncState.flushNow();
     },
     [pending, session.id, user?.id, refreshRecent, syncState],
   );

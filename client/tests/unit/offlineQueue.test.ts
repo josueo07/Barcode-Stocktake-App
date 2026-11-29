@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  cacheSessionList,
   cacheSessions,
   countAllPendingScans,
   countPendingScans,
@@ -15,6 +16,7 @@ import {
 describe('offline scan queue', () => {
   beforeEach(async () => {
     await offlineDb.scans.clear();
+    await offlineDb.sessions.clear();
   });
 
   it('enqueues a scan as pending', async () => {
@@ -98,5 +100,13 @@ describe('offline queue per person and session cache', () => {
     await cacheSessions([session]);
     expect(await getCachedSession(5)).toEqual(session);
     expect(await getCachedSessions()).toHaveLength(1);
+    await enqueueScan(5, { clientScanId: 'held', barcode: '111', scannedAt: session.createdAt }, 7);
+    await cacheSessionList([{ ...session, id: 6 }]);
+    expect(await getCachedSession(5)).toBeUndefined();
+    expect(await getCachedSession(6)).toBeDefined();
+    expect(await getPendingScans(5, 7)).toHaveLength(0);
+    expect(await getRecentScans(5)).toEqual([
+      expect.objectContaining({ status: 'failed', clientScanId: 'held' }),
+    ]);
   });
 });

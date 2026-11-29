@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-29 (panel del líder)_
+_Última actualización: 2026-11-29 (correcciones del piloto en GitHub)_
 
 ## Objetivo
 
@@ -104,6 +104,16 @@ Arreglado:
   aceptar escaneos tardíos), así que no cambia si luego se renombra un producto.
   Crear un producto al escanear ya no toca los escaneos de otros conteos.
 - Un JSON mal formado responde 400 en vez de 500.
+
+Correcciones que Codex hizo directo en el piloto, ahora en GitHub:
+- Al borrar un conteo, los teléfonos reciben el aviso `session:deleted`, lo quitan de
+  su copia sin conexión y sus escaneos pendientes quedan como «Error» (se conservan
+  en el teléfono). La lista de conteos también olvida los que ya no existen.
+- Cada lectura recibe su `clientScanId` al escanear y `ScanPage` bloquea un segundo
+  guardado mientras el primero termina.
+- Los códigos escaneados antes de importar el archivo (o de añadir el producto a mano)
+  se ligan al producto al importarlo, en cualquier forma de ceros al inicio, y salen en
+  la misma fila que su cantidad esperada. Solo afecta al conteo actual.
 
 Sin arreglar (menores): no hay límite de intentos del PIN actual en «Cambiar PIN»;
 los escaneos tardíos se pueden aceptar pero no rechazar; la migración `0001` crea

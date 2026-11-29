@@ -192,17 +192,34 @@ function createProductFromScan(db: AppDatabase, sessionId: number, barcode: stri
   const created = db.insert(products).values({ sku, barcode, name: trimmed }).returning().get();
   // Earlier scans of this code in this count (before anyone typed a name) now belong to the
   // new product. Other counts are left alone so a closed count's report never changes.
-  db.update(scanEvents)
-    .set({ productId: created.id })
-    .where(
-      and(
-        eq(scanEvents.sessionId, sessionId),
-        eq(scanEvents.barcode, barcode),
-        isNull(scanEvents.productId),
-      ),
-    )
-    .run();
+  linkUnknownScans(db, sessionId);
   return created;
+}
+
+/**
+ * Scans of this count recorded before their product existed (scanned before the pharmacy's
+ * file was imported, or before someone typed a name) are linked to the product with that
+ * barcode, in any leading-zero form, so the report shows them on the same row as the
+ * expected quantity. Only this count is touched. Returns how many scans were linked.
+ */
+export function linkUnknownScans(db: AppDatabase, sessionId: number): number {
+  const unknown = db
+    .select({ id: scanEvents.id, barcode: scanEvents.barcode })
+    .from(scanEvents)
+    .where(and(eq(scanEvents.sessionId, sessionId), isNull(scanEvents.productId)))
+    .all();
+  const byBarcode = new Map<string, number | null>();
+  let linked = 0;
+  for (const scan of unknown) {
+    if (!byBarcode.has(scan.barcode)) {
+      byBarcode.set(scan.barcode, findProductByBarcode(db, scan.barcode)?.id ?? null);
+    }
+    const productId = byBarcode.get(scan.barcode);
+    if (productId == null) continue;
+    db.update(scanEvents).set({ productId }).where(eq(scanEvents.id, scan.id)).run();
+    linked += 1;
+  }
+  return linked;
 }
 
 /** Live per-product counts for a session: expected quantity (if any) joined with counted-so-far. */
