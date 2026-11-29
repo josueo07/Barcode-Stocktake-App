@@ -3,6 +3,7 @@
 Este archivo se llena solo (GitHub Actions) cada vez que algo entra a `master`. No lo edites a mano.
 
 <!-- nuevos-cambios -->
+- 2026-11-29 — Revisión: arreglar errores graves y medianos (login en logs, cola trabada, doble guardado, CSV, reportes) (PR #13)
 - 2026-11-22 — Escáner: UPC de 12 dígitos como está impreso (PR #12)
 - 2026-11-22 — Revisión: arreglos de errores encontrados (PR #11)
 - 2026-11-22 — Escáner: solo códigos de barras (quitar QR) (PR #10)
