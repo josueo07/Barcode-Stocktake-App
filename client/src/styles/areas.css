@@ -1,0 +1,171 @@
+/* Delegation by areas: the leader's area cards and the employee's «Mis áreas». */
+.areas-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.area-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.area-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.area-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.area-card-head strong {
+  font-size: 17px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.area-badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--fill);
+  color: var(--label-2);
+}
+
+.area-badge--in-progress {
+  background: var(--tint-bg);
+  color: var(--tint);
+}
+
+.area-badge--done {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.area-badge--recount {
+  background: var(--orange-bg);
+  color: var(--orange);
+}
+
+.area-sub {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.area-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--orange-bg);
+  color: var(--label);
+  font-size: 14px;
+}
+
+.area-stat--warn {
+  color: var(--orange);
+}
+
+.area-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.area-actions > * {
+  flex: 1 1 140px;
+}
+
+.area-scan {
+  margin-top: 0;
+  text-align: center;
+  padding: 14px 16px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.area-assignee,
+.area-recount label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.area-recount {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.area-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.area-stats span {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.area-stats strong {
+  font-size: 22px;
+  color: var(--label);
+}
+
+.area-review h2 {
+  margin-top: 0;
+}
+
+.area-review-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.area-history {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.area-history span {
+  color: var(--label-3);
+}
+
+.scan-area-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--tint-bg);
+  color: var(--label);
+}
+
+.scan-area-banner strong {
+  overflow-wrap: anywhere;
+}

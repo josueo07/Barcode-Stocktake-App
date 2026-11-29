@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
-import type { CountUpdatePayload } from '@barcode-stocktake/shared';
+import type { CountUpdatePayload, SessionAreaWithProgress } from '@barcode-stocktake/shared';
 import { SOCKET_EVENTS } from '@barcode-stocktake/shared';
 import { BarcodeScanner } from '../components/scanner/BarcodeScanner';
 import { CameraDeviceSelect } from '../components/scanner/CameraDeviceSelect';
@@ -11,6 +12,9 @@ import {
   type ScanEntryDetails,
 } from '../components/scanner/ScanEntryPanel';
 import { getProductByBarcode } from '../api/products';
+import { listAreas } from '../api/areas';
+import { areaStatusLabel } from '../lib/areas';
+import '../styles/areas.css';
 import { SyncStatusBanner } from '../components/scanner/SyncStatusBanner';
 import { useSessionContext } from '../context/useSessionContext';
 import { useAuth } from '../auth/AuthContext';
@@ -20,8 +24,35 @@ import { useOfflineSync } from '../hooks/useOfflineSync';
 
 export function ScanPage() {
   const { session, socket } = useSessionContext();
-  const { user } = useAuth();
+  const { user, isSupervisor } = useAuth();
   const syncState = useOfflineSync(session.id);
+  const [searchParams] = useSearchParams();
+  const areaParam = searchParams.get('area');
+  const areaId = areaParam ? Number(areaParam) : null;
+  // Null while loading; undefined when the list couldn't be loaded at all (offline, no copy).
+  const [myAreas, setMyAreas] = useState<SessionAreaWithProgress[] | null | undefined>(null);
+
+  const refreshAreas = useCallback(async () => {
+    try {
+      setMyAreas((await listAreas(session.id, user?.id)).areas);
+    } catch {
+      setMyAreas((current) => (current === null ? undefined : current));
+    }
+  }, [session.id, user?.id]);
+
+  useEffect(() => {
+    refreshAreas();
+  }, [refreshAreas]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    socket.on(SOCKET_EVENTS.AREAS_UPDATED, refreshAreas);
+    return () => {
+      socket.off(SOCKET_EVENTS.AREAS_UPDATED, refreshAreas);
+    };
+  }, [socket, refreshAreas]);
+
+  const area = areaId !== null ? myAreas?.find((a) => a.id === areaId) : undefined;
   const [recentScans, setRecentScans] = useState<QueuedScan[]>([]);
   const [deviceId, setDeviceId] = useState<string | undefined>();
   const [cameraRestartCount, setCameraRestartCount] = useState(0);
@@ -103,6 +134,8 @@ export function ScanPage() {
             expiryDate: details.expiryDate,
             unitCostCents: details.unitCostCents,
             newProductName: details.newProductName,
+            ...(areaId !== null ? { areaId } : {}),
+            ...(area ? { areaRound: area.round } : {}),
           },
           user?.id,
         );
@@ -113,7 +146,7 @@ export function ScanPage() {
       void refreshRecent().catch(() => undefined);
       void syncState.flushNow();
     },
-    [pending, session.id, user?.id, refreshRecent, syncState],
+    [pending, session.id, user?.id, refreshRecent, syncState, areaId, area],
   );
 
   const handleTypedSubmit = (e: FormEvent) => {
@@ -140,45 +173,93 @@ export function ScanPage() {
     );
   }
 
+  // Which area this phone is scanning in. A counter with areas must pick one; a reassigned or
+  // finished area stops new scans here (what was already saved still syncs).
+  let areaBlock: JSX.Element | null = null;
+  if (areaId === null && !isSupervisor && myAreas && myAreas.length > 0) {
+    areaBlock = (
+      <div className="card area-card">
+        <strong>¿En qué área estás?</strong>
+        <div className="area-actions">
+          {myAreas
+            .filter((a) => a.status !== 'done')
+            .map((a) => (
+              <Link key={a.id} className="button-secondary area-pick" to={`?area=${a.id}`}>
+                {a.name}
+              </Link>
+            ))}
+        </div>
+        <Link to="../areas">Ver mis áreas</Link>
+      </div>
+    );
+  } else if (areaId !== null && myAreas && !area) {
+    areaBlock = (
+      <p className="empty-state">
+        Esta área ya no está asignada a ti. Lo que escaneaste antes se conserva y se envía con tu
+        nombre. <Link to="../areas">Ver mis áreas</Link>
+      </p>
+    );
+  } else if (area && area.status === 'done' && !isSupervisor) {
+    areaBlock = (
+      <p className="empty-state">
+        Terminaste {area.name}. Si falta algo, pide al líder que la reabra.{' '}
+        <Link to="../areas">Ver mis áreas</Link>
+      </p>
+    );
+  }
+
   return (
     <div className="scan-page">
       <SyncStatusBanner {...syncState} />
-      <CameraDeviceSelect value={deviceId} onChange={setDeviceId} />
-      <BarcodeScanner
-        active
-        onDecode={handleDecode}
-        deviceId={deviceId}
-        restartCount={cameraRestartCount}
-      />
-      {!pending && (
-        <button type="button" className="button-secondary" onClick={restartScan}>
-          Reiniciar cámara
-        </button>
+      {areaId !== null && (
+        <div className="scan-area-banner">
+          <span>
+            Área: <strong>{area?.name ?? `#${areaId}`}</strong>
+            {area && ` · ${areaStatusLabel(area)}`}
+          </span>
+          <Link to="../areas">Cambiar</Link>
+        </div>
       )}
-      {pending ? (
-        <ScanEntryPanel
-          key={pending.scannedAt}
-          barcode={pending.barcode}
-          productName={lookup.name}
-          productLookup={lookup.status}
-          costEnabled={session.costEnabled}
-          onSave={handleSave}
-          onCancel={restartScan}
-        />
-      ) : (
-        <form className="typed-barcode-form" onSubmit={handleTypedSubmit}>
-          <input
-            inputMode="numeric"
-            placeholder="Escribe el código"
-            maxLength={64}
-            aria-label="Escribir el código a mano"
-            value={typedBarcode}
-            onChange={(e) => setTypedBarcode(e.target.value)}
+      {areaBlock ?? (
+        <>
+          <CameraDeviceSelect value={deviceId} onChange={setDeviceId} />
+          <BarcodeScanner
+            active
+            onDecode={handleDecode}
+            deviceId={deviceId}
+            restartCount={cameraRestartCount}
           />
-          <button type="submit" disabled={!typedBarcode.trim()}>
-            Usar
-          </button>
-        </form>
+          {!pending && (
+            <button type="button" className="button-secondary" onClick={restartScan}>
+              Reiniciar cámara
+            </button>
+          )}
+          {pending ? (
+            <ScanEntryPanel
+              key={pending.scannedAt}
+              barcode={pending.barcode}
+              productName={lookup.name}
+              productLookup={lookup.status}
+              costEnabled={session.costEnabled}
+              onSave={handleSave}
+              onCancel={restartScan}
+            />
+          ) : (
+            <form className="typed-barcode-form" onSubmit={handleTypedSubmit}>
+              <input
+                inputMode="numeric"
+                placeholder="Escribe el código"
+                maxLength={64}
+                aria-label="Escribir el código a mano"
+                value={typedBarcode}
+                onChange={(e) => setTypedBarcode(e.target.value)}
+              />
+              <button type="submit" disabled={!typedBarcode.trim()}>
+                Usar
+              </button>
+            </form>
+          )}
+        </>
       )}
       {lastConfirmed && (
         <p className="last-scan-feedback">

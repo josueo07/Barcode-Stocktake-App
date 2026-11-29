@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import { LoadingIndicator } from './components/common/LoadingIndicator';
 import { AppShell } from './AppShell';
 import { SessionLayout } from './context/SessionLayout';
+import { AreasPage } from './pages/AreasPage';
 import { HomePage } from './pages/HomePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SessionDashboardPage } from './pages/SessionDashboardPage';
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
               </Suspense>
             ),
           },
+          { path: 'areas', element: <AreasPage /> },
           { path: 'report', element: <VarianceReportPage /> },
         ],
       },

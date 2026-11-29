@@ -69,6 +69,7 @@ export function SessionLayout() {
             <NavLink to="" end>
               Resumen
             </NavLink>
+            <NavLink to="areas">{isSupervisor ? 'Áreas' : 'Mis áreas'}</NavLink>
             <NavLink to="scan">Escanear</NavLink>
             {isSupervisor && <NavLink to="report">Reporte</NavLink>}
           </nav>

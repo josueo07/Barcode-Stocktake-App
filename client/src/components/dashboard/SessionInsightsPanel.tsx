@@ -15,9 +15,37 @@ interface Alert {
   href?: string;
 }
 
-function buildAlerts(summary: SessionSummary, status: SessionStatus, now: Date): Alert[] {
+function buildAlerts(
+  summary: SessionSummary,
+  status: SessionStatus,
+  now: Date,
+  sessionId: number,
+): Alert[] {
   const alerts: Alert[] = [];
-  const { breakdown, lateScansPending, activity } = summary;
+  const { breakdown, lateScansPending, activity, areas } = summary;
+  const areasHref = `/sessions/${sessionId}/areas`;
+  if (areas && areas.needsReview > 0) {
+    alerts.push({
+      tone: 'warning',
+      icon: 'alert',
+      text: `${areas.needsReview} ${areas.needsReview === 1 ? 'lectura espera' : 'lecturas esperan'} tu revisión en Áreas (reasignadas, tras terminar o sin área).`,
+      href: areasHref,
+    });
+  }
+  if (areas && areas.total > 0) {
+    const missing = areas.total - areas.done;
+    alerts.push({
+      tone: 'info',
+      icon: 'clipboard',
+      text:
+        missing === 0
+          ? `Las ${areas.total} áreas están terminadas.`
+          : `${areas.done} de ${areas.total} áreas terminadas · faltan ${missing}${
+              areas.recounting > 0 ? ` (${areas.recounting} en reconteo)` : ''
+            }.`,
+      href: areasHref,
+    });
+  }
   if (lateScansPending > 0) {
     alerts.push({
       tone: 'warning',
@@ -105,7 +133,7 @@ export function SessionInsightsPanel({
   const { progress, breakdown, value, activity, counters } = summary;
   const hasFile = progress.expectedProducts > 0;
   const pct = percent(progress.countedExpectedProducts, progress.expectedProducts);
-  const alerts = buildAlerts(summary, status, now);
+  const alerts = buildAlerts(summary, status, now, sessionId);
   const topUnits = Math.max(1, ...counters.map((c) => c.units));
   const reportHref = `/sessions/${sessionId}/report`;
 
@@ -154,7 +182,13 @@ export function SessionInsightsPanel({
           {alerts.map((a) => (
             <li key={a.text} className={`insight-alert insight-alert--${a.tone}`}>
               <Icon name={a.icon} size={18} />
-              {a.href ? <a href={a.href}>{a.text}</a> : <span>{a.text}</span>}
+              {a.href?.startsWith('/') ? (
+                <Link to={a.href}>{a.text}</Link>
+              ) : a.href ? (
+                <a href={a.href}>{a.text}</a>
+              ) : (
+                <span>{a.text}</span>
+              )}
             </li>
           ))}
         </ul>

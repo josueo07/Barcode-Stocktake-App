@@ -185,7 +185,7 @@ export function HomePage() {
             {resume ? (
               <Link
                 className="jr-resume"
-                to={`/sessions/${resume.id}${isSupervisor ? '' : '/scan'}`}
+                to={`/sessions/${resume.id}${isSupervisor ? '' : '/areas'}`}
               >
                 <span className="jr-resume-title">
                   <strong>{resume.name}</strong>
@@ -202,7 +202,7 @@ export function HomePage() {
                   </>
                 ) : (
                   <small>
-                    {isSupervisor ? 'Abrir resumen de la auditoría' : 'Continuar escaneando'}
+                    {isSupervisor ? 'Abrir resumen de la auditoría' : 'Mis áreas · continuar'}
                   </small>
                 )}
               </Link>

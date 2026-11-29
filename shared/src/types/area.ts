@@ -54,13 +54,7 @@ export interface SessionAreaWithProgress extends SessionArea {
 }
 
 export type AreaEventType =
-  | 'created'
-  | 'assigned'
-  | 'renamed'
-  | 'done'
-  | 'reopened'
-  | 'recount'
-  | 'deleted';
+  'created' | 'assigned' | 'renamed' | 'done' | 'reopened' | 'recount' | 'deleted';
 
 /** One line of an area's history: who did what, when. */
 export interface AreaEvent {

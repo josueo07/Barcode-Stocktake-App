@@ -199,9 +199,10 @@ describe('SessionListPage', () => {
       isSupervisor: false,
       user: { ...supervisorAuth.user!, role: 'counter' },
     });
+    // The employee enters through «Mis áreas» (fase 2: delegación por áreas).
     expect(await screen.findByRole('link', { name: /Turno de noche/ })).toHaveAttribute(
       'href',
-      '/sessions/9/scan',
+      '/sessions/9/areas',
     );
     expect(screen.getByRole('link', { name: 'Escanear' })).toHaveAttribute(
       'href',
