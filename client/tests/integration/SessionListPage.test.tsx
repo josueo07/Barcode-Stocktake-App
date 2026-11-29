@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../../src/config';
 import { AuthContext, type AuthContextValue } from '../../src/auth/AuthContext';
+import { HomePage } from '../../src/pages/HomePage';
 import { SessionListPage } from '../../src/pages/SessionListPage';
 import { server } from '../mocks/server';
 
@@ -37,12 +38,10 @@ const noOverview = http.get(`${config.apiBaseUrl}/api/sessions/overview`, () =>
   HttpResponse.json({ overview: [] }),
 );
 
-function renderPage() {
+function renderPage(page = <SessionListPage />, auth = supervisorAuth) {
   return render(
-    <AuthContext.Provider value={supervisorAuth}>
-      <MemoryRouter>
-        <SessionListPage />
-      </MemoryRouter>
+    <AuthContext.Provider value={auth}>
+      <MemoryRouter>{page}</MemoryRouter>
     </AuthContext.Provider>,
   );
 }
@@ -161,26 +160,55 @@ describe('SessionListPage', () => {
     );
 
     const user = userEvent.setup();
-    renderPage();
-
-    await waitFor(() => expect(screen.getByText('50 de 200 productos')).toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'Hola, Sup' })).toBeInTheDocument();
+    const home = renderPage(<HomePage />);
+    await screen.findByText('50 de 200 productos contados');
+    expect(screen.getByRole('heading', { name: 'Inventario JR' })).toBeInTheDocument();
     expect(screen.getByText('25% contado')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: /active session/i })).toHaveAttribute(
       'aria-valuenow',
       '25',
     );
-    expect(screen.getByRole('button', { name: 'Ver en curso: 1' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /escanear active session/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /inventarios activos/i })).toHaveAttribute(
+      'href',
+      '/inventarios?estado=active',
+    );
+    expect(screen.getByRole('link', { name: 'Escanear' })).toHaveAttribute(
       'href',
       '/sessions/2/scan',
     );
-    expect(screen.getByText('2 tardíos')).toBeInTheDocument();
-
-    // Filter the list to closed counts.
-    await user.click(screen.getByRole('button', { name: 'Cerrados' }));
+    expect(screen.getByText(/pendientes de revisión · 2/)).toBeInTheDocument();
+    home.unmount();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Cerrados' }));
     const list = screen.getByRole('list');
     expect(within(list).getByText('Cerrado 2025')).toBeInTheDocument();
     expect(within(list).queryByText('Draft Session')).not.toBeInTheDocument();
+  });
+
+  it('resumes the employee’s last active inventory and asks which to scan when several are active', async () => {
+    localStorage.setItem('jr.ultima-auditoria.1', '9');
+    server.use(
+      http.get(`${config.apiBaseUrl}/api/sessions`, () =>
+        HttpResponse.json({
+          sessions: [activeSession, { ...activeSession, id: 9, name: 'Turno de noche' }],
+        }),
+      ),
+    );
+    renderPage(<HomePage />, {
+      ...supervisorAuth,
+      isSupervisor: false,
+      user: { ...supervisorAuth.user!, role: 'counter' },
+    });
+    expect(await screen.findByRole('link', { name: /Turno de noche/ })).toHaveAttribute(
+      'href',
+      '/sessions/9/scan',
+    );
+    expect(screen.getByRole('link', { name: 'Escanear' })).toHaveAttribute(
+      'href',
+      '/inventarios?accion=escanear',
+    );
+    expect(screen.queryByText('Soluciones de inventario')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reportes')).not.toBeInTheDocument();
+    localStorage.removeItem('jr.ultima-auditoria.1');
   });
 });

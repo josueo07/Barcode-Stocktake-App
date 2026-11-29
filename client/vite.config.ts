@@ -10,11 +10,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon.svg'],
       manifest: {
-        name: 'Inventario J&R',
+        name: 'Inventario JR',
         short_name: 'Inventario',
         description: 'Conteo de inventario con escáner de códigos de barras.',
-        theme_color: '#f2f2f7',
-        background_color: '#f2f2f7',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
         icons: [

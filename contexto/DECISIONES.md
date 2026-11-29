@@ -2,6 +2,13 @@
 
 Cada entrada: fecha, decisión y por qué. La más nueva arriba.
 
+- **2026-11-29 — Inicio JR 2.0 por rol.** La portada sigue las referencias aprobadas
+  con superficies sólidas, dos indicadores y alertas accionables. Si una tarea solo
+  admite una auditoría, abre el destino directamente. Si hay varias, la persona elige.
+  El acceso «Continuar» recuerda una auditoría activa por usuario y dispositivo.
+  La comparación inicial usa los agregados de auditorías cerradas y excluye escaneos
+  tardíos pendientes. Los datos por producto siguen en el reporte de cada auditoría.
+
 - **2026-11-29 — Panel del líder con datos reales.** Josue pidió una interfaz del líder más
   útil, con análisis, fácil y rápida, y mandó una propuesta de pantalla de inicio como
   inspiración. Se tomaron las ideas que la app ya puede respaldar con datos (avance,

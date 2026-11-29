@@ -82,6 +82,13 @@ export function listLateScans(sessionId: number): Promise<ScanEvent[]> {
     .then((r) => r.scans);
 }
 
+export function rejectLateScans(
+  sessionId: number,
+  scanIds: number[],
+): Promise<{ rejected: number }> {
+  return httpClient.post(`/api/sessions/${sessionId}/late-scans/reject`, { scanIds });
+}
+
 export function acceptLateScans(
   sessionId: number,
   scanIds: number[],

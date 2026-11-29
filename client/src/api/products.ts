@@ -33,3 +33,8 @@ export function updateProduct(id: number, input: UpdateProductInput): Promise<Pr
 export function deleteProduct(id: number): Promise<void> {
   return httpClient.delete(`/api/products/${id}`);
 }
+
+export function suggestProducts(search: string): Promise<Product[]> {
+  const query = new URLSearchParams({ search, sugerencias: '1' });
+  return httpClient.get<{ products: Product[] }>(`/api/products?${query}`).then((r) => r.products);
+}

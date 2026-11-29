@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-_Última actualización: 2026-11-29 (correcciones del piloto en GitHub)_
+_Última actualización: 2026-11-29 (inicio de Inventario JR 2.0 en desarrollo)_
 
 ## Objetivo
 
@@ -33,6 +33,27 @@ Base: fork de `ColterPan/Barcode-Stocktake-App` (MIT) en `josueo07/Barcode-Stock
 | Perfil de cada persona: nombre, rol, actividad (escaneos, unidades, conteos), cambiar su PIN, cerrar sesión | `client/src/pages/ProfilePage.tsx`, `/api/auth/me*` | #5 |
 | Pantalla Personas: supervisor arriba, lista de contadores, añadir contador | `client/src/pages/UsersPage.tsx` | #5 |
 | **Panel del líder (supervisor)**. Inicio: conteos por estado, accesos rápidos (Nuevo conteo, Escanear, Reporte, Personas), «Continuar trabajando» con avance real, buscador y filtros. Resumen de cada conteo: % de productos contados, ritmo de la última hora, alertas (tardíos, códigos sin nombre, fuera del archivo, nadie escaneando 15 min, cerrado con productos sin contar), cuadran/faltan/sobran/sin contar, diferencia en $, mayores diferencias, pendientes de contar y avance por contador. Conteo en vivo con buscador y filtros. El contador ve un acceso directo a Escanear | `client/src/pages/SessionListPage.tsx`, `client/src/components/dashboard/SessionInsightsPanel.tsx`, `server/src/services/insights.service.ts` (`/api/sessions/overview`, `/api/sessions/:id/summary`) | este PR |
+
+## Inicio de Inventario JR 2.0
+
+La ruta `/` presenta la nueva portada por rol en claro y oscuro. El supervisor puede
+crear, importar, verificar diferencias, comparar totales físicos de dos cierres,
+revisar escaneos tardíos y abrir el equipo. El contador puede reanudar directamente
+su última auditoría activa en este dispositivo. `/inventarios` conserva el listado,
+filtros y borrado con confirmación. El buscador consulta nombres de inventarios en
+memoria y hasta cinco sugerencias de catálogo por nombre, SKU o código con conexión.
+Componentes principales en `HomePage.tsx`, `components/home/` y `styles/inventory.css`.
+
+Falta de la portada: probarla en un iPhone físico y medir el rendimiento.
+
+Otro trabajo de Codex que sigue fuera de `master`: un prototipo de **conteo rápido**
+(+1 por lectura y deshacer el último registro, rama local `codex/inventario-jr-2-conteo`
+en el Mac, unas 1,500 líneas, probado solo en local y 7 commits detrás). No se integró
+porque es un prototipo; hay que decidir si se adopta.
+
+Siguiente fase operativa: delegación por áreas (responsable, reasignación,
+reconteo y finalización por el empleado). El esquema actual conserva los roles
+supervisor y contador. La portada no introduce cambios de esquema.
 
 ## Piloto activo en Contabo
 
@@ -115,9 +136,11 @@ Correcciones que Codex hizo directo en el piloto, ahora en GitHub:
   se ligan al producto al importarlo, en cualquier forma de ceros al inicio, y salen en
   la misma fila que su cantidad esperada. Solo afecta al conteo actual.
 
-Sin arreglar (menores): no hay límite de intentos del PIN actual en «Cambiar PIN»;
-los escaneos tardíos se pueden aceptar pero no rechazar; la migración `0001` crea
-`user_id` sin `ON DELETE SET NULL`.
+Arreglado después (29 de noviembre): el supervisor puede **descartar** escaneos tardíos
+(se borran y el reporte no cambia) y «Cambiar PIN» se bloquea unos minutos tras 5 PIN
+actuales incorrectos. Sin arreglar a propósito: la migración `0001` crea `user_id` sin
+`ON DELETE SET NULL`; corregirlo exige reconstruir la tabla de escaneos en el piloto y la
+app no borra usuarios.
 
 Pendiente de decidir:
 - `react-router-dom` 6 tiene dos avisos moderados (redirección con `\` en

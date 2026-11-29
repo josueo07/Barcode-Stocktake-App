@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { SessionOverview, SessionStatus, StocktakeSession } from '@barcode-stocktake/shared';
 import { getSessionsOverview } from '../api/insights';
 import { createSession, deleteSession, listSessions } from '../api/sessions';
@@ -7,9 +7,15 @@ import { useAuth } from '../auth/AuthContext';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { Icon } from '../components/common/Icon';
 import { LoadingIndicator } from '../components/common/LoadingIndicator';
-import { ProgressBar } from '../components/common/ProgressBar';
+import { ClosedComparison } from '../components/home/ClosedComparison';
+import {
+  acceptsSession,
+  sessionDestination,
+  workflows,
+  type Workflow,
+} from '../lib/inventoryNavigation';
 import { SessionStatusBadge } from '../components/dashboard/SessionStatusBadge';
-import { formatDate, formatNumber, percent, timeAgo } from '../lib/format';
+import { formatDate, formatNumber } from '../lib/format';
 
 type Filter = 'all' | SessionStatus;
 
@@ -53,14 +59,21 @@ export function SessionListPage() {
   const [error, setError] = useState<string | null>(null);
   const [newSessionName, setNewSessionName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const [showNewForm, setShowNewForm] = useState(false);
+  const [params] = useSearchParams();
+  const [showNewForm, setShowNewForm] = useState(params.get('nuevo') === '1');
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(
+    () => FILTERS.find((f) => f.value === params.get('estado'))?.value ?? 'all',
+  );
   const newNameInput = useRef<HTMLInputElement>(null);
-  const listTitle = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
-  const { user, isSupervisor } = useAuth();
+  const { isSupervisor } = useAuth();
+  const actionParam = params.get('accion');
+  const workflow = Object.keys(workflows).find(
+    (key) => key === actionParam && (isSupervisor || key === 'escanear'),
+  ) as Workflow | undefined;
+  const compare = isSupervisor && actionParam === 'comparar';
 
   const refresh = useCallback(async () => {
     try {
@@ -89,23 +102,14 @@ export function SessionListPage() {
   }, [showNewForm]);
 
   const sorted = useMemo(() => (sessions ? sortSessions(sessions) : []), [sessions]);
-  const active = sorted.filter((s) => s.status === 'active');
-  const countBy = (status: SessionStatus) => sorted.filter((s) => s.status === status).length;
-  const reportTarget = sorted.find((s) => s.status === 'active' || s.status === 'completed');
-
   const visible = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('es');
     return sorted.filter(
       (s) =>
-        (filter === 'all' || s.status === filter) &&
+        (workflow ? acceptsSession(workflow, s) : filter === 'all' || s.status === filter) &&
         (!q || s.name.toLocaleLowerCase('es').includes(q)),
     );
-  }, [sorted, query, filter]);
-
-  const showFilter = (value: Filter) => {
-    setFilter(value);
-    listTitle.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-  };
+  }, [sorted, query, filter, workflow]);
 
   const handleDelete = async (session: StocktakeSession) => {
     if (deletingId !== null) return;
@@ -138,180 +142,55 @@ export function SessionListPage() {
     }
   };
 
-  const firstName = user?.displayName.trim().split(/\s+/)[0];
-
   return (
-    <div className="page session-list-page">
-      {isSupervisor ? (
-        <header className="home-header">
-          <h1 className="large-title">{firstName ? `Hola, ${firstName}` : 'Inicio'}</h1>
-          <p className="home-sub">
-            {active.length === 0
-              ? 'No hay conteos en curso.'
-              : active.length === 1
-                ? '1 conteo en curso.'
-                : `${active.length} conteos en curso.`}
-          </p>
-        </header>
-      ) : (
-        <h1 className="large-title">Conteos</h1>
-      )}
-
+    <main className="page session-list-page">
+      <h1 className="large-title">
+        {compare ? 'Comparar inventarios' : workflow ? workflows[workflow] : 'Inventarios'}
+      </h1>
+      {workflow && <p>Selecciona la auditoría.</p>}
       {error && <ErrorBanner message={error} />}
       {!sessions && !error && <LoadingIndicator />}
-
-      {isSupervisor && sessions && (
-        <>
-          <div className="stat-grid home-stats">
-            {(
-              [
-                ['active', 'En curso'],
-                ['draft', 'Borradores'],
-                ['completed', 'Cerrados'],
-              ] as const
-            ).map(([status, label]) => (
-              <button
-                key={status}
-                type="button"
-                className={`stat stat-button stat-button--${status}`}
-                aria-label={`Ver ${label.toLowerCase()}: ${countBy(status)}`}
-                onClick={() => showFilter(status)}
-              >
-                <span className="stat-value">{countBy(status)}</span>
-                <span className="stat-label">{label}</span>
-              </button>
-            ))}
-          </div>
-
-          <nav className="quick-actions" aria-label="Accesos rápidos">
-            <button
-              type="button"
-              className="quick-action"
-              aria-expanded={showNewForm}
-              onClick={() => setShowNewForm((v) => !v)}
-            >
-              <Icon name="plus" />
-              <span className="quick-action-title">Nuevo conteo</span>
-              <span className="quick-action-sub">Crear y subir archivo</span>
-            </button>
-            {active[0] ? (
-              <Link className="quick-action" to={`/sessions/${active[0].id}/scan`}>
-                <Icon name="scan" />
-                <span className="quick-action-title">Escanear</span>
-                <span className="quick-action-sub">{active[0].name}</span>
-              </Link>
-            ) : (
-              <span className="quick-action quick-action--disabled" aria-disabled="true">
-                <Icon name="scan" />
-                <span className="quick-action-title">Escanear</span>
-                <span className="quick-action-sub">Sin conteo en curso</span>
-              </span>
-            )}
-            {reportTarget ? (
-              <Link className="quick-action" to={`/sessions/${reportTarget.id}/report`}>
-                <Icon name="chart" />
-                <span className="quick-action-title">Reporte</span>
-                <span className="quick-action-sub">{reportTarget.name}</span>
-              </Link>
-            ) : (
-              <span className="quick-action quick-action--disabled" aria-disabled="true">
-                <Icon name="chart" />
-                <span className="quick-action-title">Reporte</span>
-                <span className="quick-action-sub">Todavía no hay datos</span>
-              </span>
-            )}
-            <Link className="quick-action" to="/users">
-              <Icon name="people" />
-              <span className="quick-action-title">Personas</span>
-              <span className="quick-action-sub">Contadores y PIN</span>
-            </Link>
-          </nav>
-        </>
+      {compare && sessions && (
+        <ClosedComparison
+          overview={overview}
+          sessions={sorted.filter((s) => s.status === 'completed')}
+        />
       )}
-
-      {isSupervisor && (showNewForm || sessions?.length === 0) && (
-        <form className="card new-session-form" onSubmit={handleCreate}>
-          <input
-            ref={newNameInput}
-            placeholder="ej. Inventario anual 2026"
-            aria-label="Nombre del conteo nuevo"
-            value={newSessionName}
-            onChange={(e) => setNewSessionName(e.target.value)}
-          />
-          <button type="submit" disabled={isCreating || !newSessionName.trim()}>
-            {isCreating ? 'Creando…' : 'Crear'}
+      {isSupervisor &&
+        !compare &&
+        (!workflow || workflow === 'importar') &&
+        !showNewForm &&
+        sessions &&
+        sessions.length > 0 && (
+          <button type="button" onClick={() => setShowNewForm(true)}>
+            Nuevo inventario
           </button>
-        </form>
+        )}
+      {isSupervisor &&
+        !compare &&
+        (!workflow || workflow === 'importar') &&
+        (showNewForm || sessions?.length === 0) && (
+          <form className="card new-session-form" onSubmit={handleCreate}>
+            <input
+              ref={newNameInput}
+              placeholder="ej. Inventario anual 2026"
+              aria-label="Nombre del conteo nuevo"
+              value={newSessionName}
+              onChange={(e) => setNewSessionName(e.target.value)}
+            />
+            <button type="submit" disabled={isCreating || !newSessionName.trim()}>
+              {isCreating ? 'Creando…' : 'Crear'}
+            </button>
+          </form>
+        )}
+
+      {!compare && sessions && sessions.length === 0 && (
+        <p className="empty-state">Todavía no hay conteos.</p>
       )}
 
-      {isSupervisor && active.length > 0 && (
-        <section aria-labelledby="continue-title">
-          <h2 id="continue-title">Continuar trabajando</h2>
-          <div className="continue-list">
-            {active.map((session) => {
-              const o = overview.get(session.id);
-              const pct = o ? percent(o.countedExpectedProducts, o.expectedProducts) : 0;
-              return (
-                <Link
-                  key={session.id}
-                  to={`/sessions/${session.id}`}
-                  className="card continue-card"
-                >
-                  <span className="continue-card-top">
-                    <span className="continue-card-name">{session.name}</span>
-                    <SessionStatusBadge status={session.status} />
-                  </span>
-                  {o && o.expectedProducts > 0 ? (
-                    <>
-                      <span className="continue-card-line">
-                        {formatNumber(o.countedExpectedProducts)} de{' '}
-                        {formatNumber(o.expectedProducts)} productos
-                      </span>
-                      <ProgressBar value={pct} label={`Progreso de ${session.name}`} />
-                      <span className="continue-card-pct">{pct}% contado</span>
-                    </>
-                  ) : (
-                    <span className="continue-card-line">
-                      {o
-                        ? `${formatNumber(o.countedUnits)} unidades · ${formatNumber(o.scans)} escaneos`
-                        : 'Sin archivo del cliente'}
-                    </span>
-                  )}
-                  <span className="continue-card-meta">
-                    <Icon name="clock" size={15} />
-                    {o?.lastScanAt
-                      ? `Último escaneo ${timeAgo(o.lastScanAt)}`
-                      : 'Sin escaneos todavía'}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {!isSupervisor && active.length > 0 && (
-        <div className="continue-list">
-          {active.map((session) => (
-            <Link
-              key={session.id}
-              to={`/sessions/${session.id}/scan`}
-              className="card continue-card continue-card--scan"
-            >
-              <Icon name="scan" />
-              <span className="continue-card-name">Escanear en {session.name}</span>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {sessions && sessions.length === 0 && <p className="empty-state">Todavía no hay conteos.</p>}
-
-      {sessions && sessions.length > 0 && (
+      {!compare && sessions && sessions.length > 0 && (
         <section aria-labelledby="all-title">
-          <h2 id="all-title" ref={listTitle}>
-            {isSupervisor ? 'Todos los conteos' : 'Lista'}
-          </h2>
+          <h2 id="all-title">{workflow ? 'Auditorías disponibles' : 'Todos los conteos'}</h2>
           {sessions.length > 3 && (
             <label className="search-field">
               <Icon name="search" size={18} />
@@ -324,7 +203,7 @@ export function SessionListPage() {
               />
             </label>
           )}
-          {isSupervisor && (
+          {!workflow && (
             <div className="filter-chips" role="group" aria-label="Filtrar conteos">
               {FILTERS.map((f) => (
                 <button
@@ -341,14 +220,24 @@ export function SessionListPage() {
           )}
 
           {visible.length === 0 ? (
-            <p className="empty-state">Ningún conteo coincide.</p>
+            <p className="empty-state">
+              {workflow
+                ? 'No hay auditorías disponibles para esta acción.'
+                : 'Ningún conteo coincide.'}
+            </p>
           ) : (
             <ul className="list-group session-list">
               {visible.map((session) => {
                 const o = overview.get(session.id);
                 return (
                   <li key={session.id}>
-                    <Link to={`/sessions/${session.id}`}>
+                    <Link
+                      to={sessionDestination(
+                        session.id,
+                        workflow ??
+                          (!isSupervisor && session.status === 'active' ? 'escanear' : undefined),
+                      )}
+                    >
                       <span className="session-list-text">
                         <span className="session-list-name">{session.name}</span>
                         <span className="session-list-meta">{sessionMeta(session, o)}</span>
@@ -362,7 +251,7 @@ export function SessionListPage() {
                         <SessionStatusBadge status={session.status} />
                       </span>
                     </Link>
-                    {isSupervisor && (
+                    {isSupervisor && !workflow && (
                       <button
                         type="button"
                         className="link-button session-delete-button"
@@ -381,6 +270,6 @@ export function SessionListPage() {
           )}
         </section>
       )}
-    </div>
+    </main>
   );
 }

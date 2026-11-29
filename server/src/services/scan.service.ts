@@ -300,6 +300,24 @@ export function listLateScans(db: AppDatabase, sessionId: number) {
     .all();
 }
 
+/**
+ * Discards late scans the supervisor decided not to count (for example, made after the count
+ * really ended). Only late scans of this count can be removed. Returns how many were removed.
+ */
+export function rejectLateScans(db: AppDatabase, sessionId: number, scanIds: number[]): number {
+  if (scanIds.length === 0) return 0;
+  return db
+    .delete(scanEvents)
+    .where(
+      and(
+        eq(scanEvents.sessionId, sessionId),
+        eq(scanEvents.late, true),
+        inArray(scanEvents.id, scanIds),
+      ),
+    )
+    .run().changes;
+}
+
 /** Moves the given late scans into the count. Returns how many were accepted. */
 export function acceptLateScans(db: AppDatabase, sessionId: number, scanIds: number[]): number {
   if (scanIds.length === 0) return 0;
