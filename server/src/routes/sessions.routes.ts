@@ -50,7 +50,7 @@ export function createSessionsRouter(db: AppDatabase, io?: SocketIOServer): Rout
   router.post('/', supervisorOnly, validateBody(createSessionSchema), createSession(db));
   router.get('/:id', getSession(db));
   router.patch('/:id', supervisorOnly, validateBody(updateSessionSchema), updateSession(db, io));
-  router.delete('/:id', supervisorOnly, deleteSession(db));
+  router.delete('/:id', supervisorOnly, deleteSession(db, io));
   router.get('/:id/summary', supervisorOnly, getSessionInsights(db));
 
   router.post('/:id/import-csv', supervisorOnly, upload.single('file'), importSessionCsv(db, io));

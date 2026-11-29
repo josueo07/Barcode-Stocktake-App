@@ -94,6 +94,26 @@ export async function cacheSessions(sessions: StocktakeSession[]): Promise<void>
   );
 }
 
+export async function forgetSession(id: number): Promise<void> {
+  await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.scans, async () => {
+    await offlineDb.sessions.delete(id);
+    await offlineDb.scans.where({ sessionId: id, status: 'pending' }).modify({
+      status: 'failed',
+      errorMessage: 'Este conteo se borró. El escaneo se conserva en el dispositivo.',
+    });
+  });
+}
+
+export async function cacheSessionList(sessions: StocktakeSession[]): Promise<void> {
+  await offlineDb.transaction('rw', offlineDb.sessions, offlineDb.scans, async () => {
+    const ids = new Set(sessions.map((session) => session.id));
+    const expired = (await offlineDb.sessions.toCollection().primaryKeys())
+      .filter((id) => !ids.has(id));
+    await Promise.all(expired.map(forgetSession));
+    await cacheSessions(sessions);
+  });
+}
+
 export async function getCachedSession(id: number): Promise<StocktakeSession | undefined> {
   return (await offlineDb.sessions.get(id))?.session;
 }

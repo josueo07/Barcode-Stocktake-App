@@ -6,7 +6,7 @@ import type {
   StocktakeSession,
   UpdateSessionInput,
 } from '@barcode-stocktake/shared';
-import { cacheSessions, getCachedSession, getCachedSessions } from '../db/offlineQueue';
+import { cacheSessionList, cacheSessions, forgetSession, getCachedSession, getCachedSessions } from '../db/offlineQueue';
 import { ApiError, httpClient } from './httpClient';
 
 /** True when the request never got an answer (no Wi-Fi, server unreachable). */
@@ -18,7 +18,7 @@ function isNetworkFailure(err: unknown): boolean {
 export async function listSessions(): Promise<StocktakeSession[]> {
   try {
     const { sessions } = await httpClient.get<{ sessions: StocktakeSession[] }>('/api/sessions');
-    await cacheSessions(sessions).catch(() => undefined);
+    await cacheSessionList(sessions).catch(() => undefined);
     return sessions;
   } catch (err) {
     if (isNetworkFailure(err)) {
@@ -39,6 +39,8 @@ export async function getSession(id: number): Promise<StocktakeSession> {
     if (isNetworkFailure(err)) {
       const cached = await getCachedSession(id).catch(() => undefined);
       if (cached) return cached;
+    } else if (err instanceof ApiError && err.status === 404) {
+      await forgetSession(id).catch(() => undefined);
     }
     throw err;
   }
@@ -89,6 +91,7 @@ export function deleteExpectedQuantity(sessionId: number, productId: number): Pr
   return httpClient.delete(`/api/sessions/${sessionId}/expected-quantities/${productId}`);
 }
 
-export function deleteSession(id: number): Promise<void> {
-  return httpClient.delete(`/api/sessions/${id}?confirm=true`);
+export async function deleteSession(id: number): Promise<void> {
+  await httpClient.delete(`/api/sessions/${id}?confirm=true`);
+  await forgetSession(id).catch(() => undefined);
 }

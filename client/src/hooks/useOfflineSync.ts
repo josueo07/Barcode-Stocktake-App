@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MAX_BATCH_SCAN_SIZE } from '@barcode-stocktake/shared';
-import { submitScanBatch } from '../api/scans';
 import { ApiError } from '../api/httpClient';
+import { submitScanBatch } from '../api/scans';
 import { loadAuth } from '../auth/authStore';
-import { countPendingScans, getPendingScans, markScanStatus } from '../db/offlineQueue';
+import { countPendingScans, forgetSession, getPendingScans, markScanStatus } from '../db/offlineQueue';
 import { useOnlineStatus } from './useOnlineStatus';
 
 const SYNC_INTERVAL_MS = 8000;
@@ -71,14 +71,7 @@ export function useOfflineSync(sessionId: number | null): OfflineSyncState {
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
-        // The count no longer exists (a supervisor deleted it): stop retrying these scans.
-        await Promise.all(
-          pending.map((scan) =>
-            scan.id === undefined
-              ? undefined
-              : markScanStatus(scan.id, 'failed', 'Este conteo ya no existe.'),
-          ),
-        );
+        await forgetSession(sessionId).catch(() => undefined);
       }
       setLastError(err instanceof Error ? err.message : 'No se pudo enviar');
     } finally {

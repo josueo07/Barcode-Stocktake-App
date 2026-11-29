@@ -147,7 +147,7 @@ export function updateSession(db: AppDatabase, io?: SocketIOServer): RequestHand
   };
 }
 
-export function deleteSession(db: AppDatabase): RequestHandler {
+export function deleteSession(db: AppDatabase, io?: SocketIOServer): RequestHandler {
   return (req, res, next) => {
     try {
       const id = Number(req.params.id);
@@ -159,6 +159,7 @@ export function deleteSession(db: AppDatabase): RequestHandler {
       }
 
       db.delete(stocktakeSessions).where(eq(stocktakeSessions.id, id)).run();
+      io?.to(`session:${id}`).emit(SOCKET_EVENTS.DELETED);
       res.status(204).send();
     } catch (err) {
       next(err);
